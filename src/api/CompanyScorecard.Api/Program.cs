@@ -46,7 +46,7 @@ app.MapGet("/api/organizations", async (AppDbContext db, CancellationToken ct) =
 });
 
 var shouldSeed = app.Environment.IsDevelopment()
-    || string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
+    && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
 if (shouldSeed)
 {
