@@ -1,0 +1,60 @@
+using CompanyScorecard.Api.Data;
+using CompanyScorecard.Api.Data.Seed;
+using CompanyScorecard.Api.Health;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins(
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"));
+});
+
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? "Host=localhost;Port=5432;Database=company_scorecard;Username=scorecard;Password=scorecard";
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+builder.Services.AddScoped<IDbConnectivity, EfDbConnectivity>();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database");
+
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.UseCors();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.MapHealthChecks("/health");
+
+app.MapGet("/api/organizations", async (AppDbContext db, CancellationToken ct) =>
+{
+    var orgs = await db.Organizations
+        .OrderBy(o => o.Name)
+        .Select(o => new { o.Id, o.Name })
+        .ToListAsync(ct);
+    return Results.Ok(orgs);
+});
+
+var shouldSeed = app.Environment.IsDevelopment()
+    || string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
+
+if (shouldSeed)
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await DemoOrganizationSeed.EnsureDemoOrganizationAsync(db);
+}
+
+app.Run();
+
+public partial class Program;
