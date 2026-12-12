@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: company_scorecard
+      POSTGRES_USER: scorecard
+      POSTGRES_PASSWORD: scorecard
+    ports:
+      - "5432:5432"
+    volumes:
+      - scorecard_pg:/var/lib/postgresql/data
+
+volumes:
+  scorecard_pg:

@@ -1,6 +1,6 @@
 # Testing
 
-> **Template — filled during bootstrap.**
+> Şirket Karnesi — bootstrap’ta dolduruldu.
 
 ## The contract
 - Every acceptance criterion maps to at least one test (criterion ↔ test map lives in the plan).
@@ -8,11 +8,22 @@
 - The whole suite runs inside `scripts/check` — one command, everywhere.
 
 ## Frameworks & layout
-<!-- Test framework(s), where tests live, naming pattern. -->
+
+- Backend unit / domain: xUnit (veya NUnit), test projeleri `*.Tests`
+- API integration: `WebApplicationFactory` + Testcontainers (PostgreSQL); kategori/trait ile fast/full ayrımı
+- Frontend component: Vitest + Testing Library; dosyalar `*.test.ts(x)`
+- E2E (planlanan, kritik journey stabilize olunca): Playwright, headless, `--workers=1`
+- Determinism: `prefers-reduced-motion`, test build’de animasyon kapalı; sabit clock/locale/seed; üçüncü parti stub
+- Hassas alan kriterleri: her biri için bilinçli kırık (red) kanıtı (`prompts/verify.md`)
 
 ## What must be tested
-<!-- e.g. every business rule (BR-n), every boundary/forbidden dependency; the e2e journeys and
-     budget, if the project has e2e at all (Test layers). -->
+
+- Her BR-n (`docs/domain.md`) ve yasak bağımlılık (`docs/architecture.md`)
+- Kiracı izolasyonu, rol yetkisi (görüntüleyici yazamaz), para/hedef akışı
+- UI: component testleri (karne kahraman sayıları, form/validasyon, rol görünürlüğü); mockup’taki durumlar
+- E2E bütçesi (v1, opsiyonel): **1 journey** — “teklif kazan → gelir planı → tahsilat → karne’de görünür”; süre hedefi ≤ 5 dk suite
+- E2E lifecycle: Playwright config uygulama sürecini başlatır/durdurur (başarısızlıkta da); motion off
+- Excel import: en az bir mutlu yol + bir red (tip/limit) testi
 
 ## Test layers
 1. **The cheapest test that proves the criterion.** Unit first, then component or integration
