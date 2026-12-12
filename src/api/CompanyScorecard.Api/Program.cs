@@ -50,9 +50,16 @@ var shouldSeed = app.Environment.IsDevelopment()
 
 if (shouldSeed)
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await DemoOrganizationSeed.EnsureDemoOrganizationAsync(db);
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await DemoOrganizationSeed.EnsureDemoOrganizationAsync(db);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Demo seed skipped: database unreachable at startup");
+    }
 }
 
 app.Run();
