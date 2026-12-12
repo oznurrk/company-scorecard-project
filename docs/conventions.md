@@ -59,6 +59,7 @@
 5. UTC vs yerel ay — dönem sınırları kurum saat dilimine göre; aksi halde yanlış ay.
 6. React Strict Mode — dev’de çift effect; tahsilat gibi yazmalar idempotent olsun.
 7. Testcontainers — Docker yoksa integration profili koşmaz; `requires` ile ayrım (R-13).
+8. Açılış seed / `EnsureCreated` — `app.Run()` öncesinde korumasız çağrılmaz; DB yokken süreç çöker ve health sinyali hiç oluşmaz — hatayı yakala, logla, API ayakta kalsın — from 0001 review round 1 M-1.
 
 ## Enforced by tooling
 
