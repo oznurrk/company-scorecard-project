@@ -1,6 +1,0 @@
-@CompanyScorecard.Api_HostAddress = http://localhost:5250
-
-GET {{CompanyScorecard.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
