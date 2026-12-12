@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -38,28 +38,28 @@ Geliştirme ekibi, Şirket Karnesi’ni feature feature inşa etmeden önce güv
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Belgelenen yerelden çalıştırma adımlarıyla API ayağa kalkar; sağlık sinyali DB erişimini doğrular ve başarılı yanıt verir. DB yokken sinyal başarısız veya degraded olur (test ile kırık senaryo).
-- [ ] AC-2 — Seed sonrası en az bir Organization okunur; adı “Demo Organizasyon”dur; login gerekmez.
-- [ ] AC-3 — SPA açılışında “Şirket Karnesi” ürün adı görünür.
-- [ ] AC-4 — Boş durumda metin birebir “Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.” görünür; karne kahraman sayıları veya teklif listesi gösterilmez.
-- [ ] AC-5 — API veya sağlık sinyali ulaşılamazken SPA kullanıcıya anlaşılır bir hata durumu gösterir.
-- [ ] AC-6 — Loading state kodda vardır; component test loading → empty (veya error) geçişini kanıtlar (süre iddiası yok).
-- [ ] AC-7 — `./scripts/check` (full) yeşil biter; en az backend derleme + bir backend test + bir frontend doğrulama (lint/typecheck veya test) adımı içerir. Integration/Testcontainers zorunlu değildir.
-- [ ] AC-8 — `./scripts/check` bittikten sonra check’in başlattığı süreç kalmaz (`./scripts/residue` fast + full: clean).
+- [x] AC-1 — Belgelenen yerelden çalıştırma adımlarıyla API ayağa kalkar; sağlık sinyali DB erişimini doğrular ve başarılı yanıt verir. DB yokken sinyal başarısız veya degraded olur (test ile kırık senaryo).
+- [x] AC-2 — Seed sonrası en az bir Organization okunur; adı “Demo Organizasyon”dur; login gerekmez.
+- [x] AC-3 — SPA açılışında “Şirket Karnesi” ürün adı görünür.
+- [x] AC-4 — Boş durumda metin birebir “Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.” görünür; karne kahraman sayıları veya teklif listesi gösterilmez.
+- [x] AC-5 — API veya sağlık sinyali ulaşılamazken SPA kullanıcıya anlaşılır bir hata durumu gösterir.
+- [x] AC-6 — Loading state kodda vardır; component test loading → empty (veya error) geçişini kanıtlar (süre iddiası yok).
+- [x] AC-7 — `./scripts/check` (full) yeşil biter; en az backend derleme + bir backend test + bir frontend doğrulama (lint/typecheck veya test) adımı içerir. Integration/Testcontainers zorunlu değildir.
+- [x] AC-8 — `./scripts/check` bittikten sonra check’in başlattığı süreç kalmaz (`./scripts/residue` fast + full: clean).
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 2 |
+| Review findings: real / noise / deferred | 7 / 2 / 3 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
