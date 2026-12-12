@@ -62,5 +62,6 @@
 
 ## Enforced by tooling
 
-- Walking skeleton sonrası: `dotnet build` / test, ESLint + `tsc`, Vitest, (planlanan) mimari kural testleri `scripts/check` içinde.
-- Henüz toolchain yok: adımlar `scripts/check.conf` içinde yorum olarak bekliyor.
+- `scripts/check`: `backend-build`, `backend-unit`, `frontend-lint` (oxlint), `frontend-typecheck` (`tsc -b`), `frontend-unit` (Vitest) — hepsi `[fast]`.
+- NuGet: `src/api/nuget.config` yalnızca nuget.org (+ kırık makine fallback’lerini clear).
+- CI: `.github/workflows/check.yml` içinde setup-dotnet 10.x + setup-node 22.

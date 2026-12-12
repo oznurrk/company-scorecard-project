@@ -4,7 +4,7 @@
 
 ## System overview
 
-Sistem, KOBİ kurumları için teklif–iş–gelir–hedef zincirini sunan bir yönetim karnesidir. Mimari stil: **modüler monolit** — tek ASP.NET Core API süreci ve tek React SPA; kiracı izolasyonu her komut/sorguda `org_id` ile. Modüller bounded context gibi ayrılır; tek veritabanı, şema sahipliği modül bazlıdır. On-prem ve mikroservis bölünmesi v1 kapsamı dışıdır. Stack: .NET 10, React 19 + TypeScript + Vite, PostgreSQL 16.
+Sistem, KOBİ kurumları için teklif–iş–gelir–hedef zincirini sunan bir yönetim karnesidir. Mimari stil: **modüler monolit** — tek ASP.NET Core API süreci ve tek React SPA; kiracı izolasyonu her komut/sorguda `org_id` ile. Modüller bounded context gibi ayrılır; tek veritabanı, şema sahipliği modül bazlıdır. On-prem ve mikroservis bölünmesi v1 kapsamı dışıdır. Stack: .NET 10, React 19 + TypeScript + Vite, PostgreSQL 16. Kod: API `src/api/`, SPA `src/web/`; modül iskeleti `CompanyScorecard.Api/Modules/`.
 
 ## Modules / components and ownership
 
