@@ -1,39 +1,66 @@
 # Conventions
 
-> **Template — filled during bootstrap.** Only rules that are real: every rule here should be
-> either enforced by tooling (preferred) or checked in review. Aspirations don't belong here.
+> Şirket Karnesi — yalnızca gerçekten uyulan kurallar.
 
 ## Language
-<!-- Set at bootstrap (step 0) and mirrored in AGENTS.md. Changing it later is allowed — edit both
-     places; existing documents are not translated retroactively. -->
-- Chat language (interviews, sessions): <!-- e.g. Turkish -->
-- Document language (docs/, specs, plans, ADRs, review and verify reports): <!-- e.g. Turkish -->
+
+- Chat language (interviews, sessions): Turkish (`tr`)
+- Document language (docs/, specs, plans, ADRs, review and verify reports): Turkish (`tr`)
 - Always English (protocol, not prose): ANEW core files, template headings and field labels,
   `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
-- Code identifiers, branch names, commit messages: <!-- default English; decide consciously -->
+- Code identifiers, branch names, commit messages: English
 - Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
   paths and protocol fields verbatim.
 
 ## Language & framework versions
-<!-- Pin what matters. -->
+
+- Backend: .NET 10 (ASP.NET Core)
+- Frontend: React 19, TypeScript, Vite
+- Database: PostgreSQL 16
+- Auth (v1): e-posta + parola; Google / Microsoft OIDC
+- Yerel orkestrasyon: Docker Compose (walking skeleton’da netleşir)
 
 ## Naming
-<!-- Files, types, tests, branches — whatever the team must keep consistent. -->
+
+- Domain / API / kod: İngilizce (`Quote`, `RevenueLine`, `Job`)
+- UI metinleri: Türkçe
+- İş kimlikleri: `TKF-YYYY-NNN`, `İŞ-NNN`; iç teknik id: UUID
+- Brief sözlüğü (`docs/domain.md`) birebir; eşanlamlı uydurma yok
 
 ## Error handling
-<!-- The one blessed pattern. What never leaks to users. -->
+
+- API hataları: Problem Details (`application/problem+json`)
+- İş kuralı ihlali: HTTP 422 + makine kodu (ör. `QUOTE_NOT_SENDABLE`)
+- UI: kullanıcıya Türkçe mesaj; stack / teknik detay yalnız log’da
+- PII (e-posta, iletişim) hata gövdesine veya log’a yazılmaz
 
 ## Data rules
-<!-- e.g. money/percentages use decimal types; timestamps are UTC; IDs are ... -->
+
+- Para: `decimal`; kuruşsuz varsayılan; v1 tek para birimi (Organization ayarı); KDV hariç
+- JSON’da para: string (JS `number` tuzağı — Known traps)
+- Dönem: `YYYY-MM`; anlık zamanlar UTC saklanır; UI kurum yerel saati
+- Soft-delete yok (v1); EventLog ve revizyonlar salt ekleme
+- Hedef değişikliği tarihçeli
+
+## Mockups (UI features)
+
+- Brief’teki görsel örneklere (`sirket-karnesi-domain-brief.pdf` ve bağlı mockuplar) uygun üretilir.
+- UI içeren her feature/spec: ANALYZE sırasında mockup üretilir; spec’in User experience bölümünde mockup’a referans zorunludur (ekran + durum listesi + artifact/bağlantı).
+- Mockuplar Claude artifact olarak gösterilir; spece ilişkilendirilir (dosya yolu veya artifact kimliği).
+- Uygulama UI’si onaylı mockup ile uyumlu olmalı; sapma CHANGE veya spec revizyonu ister.
+- SHIP’te UI kanıtı: mockup + agent-captured screenshot karşılaştırması (`docs/testing.md`).
 
 ## Known traps
-<!-- Starts empty. One line per trap of this stack that a builder can know up front:
-     "<trap> — <what to do instead> — from <spec/finding>". A line is added when triage marks a
-     finding real and the reviewer says a build-time rule would have caught it; the human
-     approves it at triage as Amendment A-n and the Developer writes it in the fix round.
-     Builders read this section before the first plan step.
-     A trap that tooling can catch moves to "Enforced by tooling" instead. -->
+
+1. Decimal / JSON — JS `number` para için güvenli değil; API’de decimal-as-string — aksi halde kuruş kaybı.
+2. N+1 / karne — EF Include zinciriyle karne şişer; bilinçli tek sorgu / SQL view.
+3. Kiracı sızıntısı — global `org_id` query filter unutulursa çapraz org; her DbSet + izolasyon testi.
+4. GECİKTİ kolon — hesaplanan durumu persist etmek yasak (BR-7).
+5. UTC vs yerel ay — dönem sınırları kurum saat dilimine göre; aksi halde yanlış ay.
+6. React Strict Mode — dev’de çift effect; tahsilat gibi yazmalar idempotent olsun.
+7. Testcontainers — Docker yoksa integration profili koşmaz; `requires` ile ayrım (R-13).
 
 ## Enforced by tooling
-<!-- List what the compiler/linter/analyzers already enforce, so review doesn't re-litigate it.
-Wire new rules into `scripts/check` whenever possible — prose is advice, tooling is law. -->
+
+- Walking skeleton sonrası: `dotnet build` / test, ESLint + `tsc`, Vitest, (planlanan) mimari kural testleri `scripts/check` içinde.
+- Henüz toolchain yok: adımlar `scripts/check.conf` içinde yorum olarak bekliyor.
