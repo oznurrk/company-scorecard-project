@@ -14,7 +14,8 @@ builder.Services.AddCors(options =>
 });
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? "Host=localhost;Port=5432;Database=company_scorecard;Username=scorecard;Password=scorecard";
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:Default is not configured (env ConnectionStrings__Default or appsettings.Development.json).");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
