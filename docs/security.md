@@ -7,6 +7,7 @@
 - Secrets never enter the repo, specs, prompts, or chat. `.env` is gitignored; provide `.env.example`.
 - Agents never print secret values, even when debugging.
 - Connection string, OAuth client secret yalnızca env / secret store.
+  İstisna: yerel geliştirme için Compose ile aynı atılabilir kimlik bilgileri `appsettings.Development.json`’da durabilir; gerçek ortamlar yalnızca env / secret store.
 
 ## Input & output
 
