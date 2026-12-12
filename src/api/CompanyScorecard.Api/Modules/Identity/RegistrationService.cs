@@ -115,6 +115,53 @@ public class RegistrationService(AppDbContext db, IPasswordHasher<AppUser> passw
             MemberRole.Owner));
     }
 
+    public async Task<RegisteredAccount?> LoginAsync(
+        string? email,
+        string? password,
+        CancellationToken cancellationToken)
+    {
+        var normalized = EmailNormalizer.Normalize(email);
+        if (normalized is null || string.IsNullOrEmpty(password))
+        {
+            return null;
+        }
+
+        var user = await db.Users.SingleOrDefaultAsync(
+            candidate => candidate.NormalizedEmail == normalized,
+            cancellationToken);
+        if (user is null
+            || passwords.VerifyHashedPassword(user, user.PasswordHash, password) == PasswordVerificationResult.Failed)
+        {
+            return null;
+        }
+
+        db.TenantFilterEnabled = false;
+        Membership? membership;
+        try
+        {
+            var userId = user.Id;
+            membership = await db.Memberships
+                .Include(item => item.Organization)
+                .SingleOrDefaultAsync(item => item.UserId == userId, cancellationToken);
+        }
+        finally
+        {
+            db.TenantFilterEnabled = true;
+        }
+
+        if (membership?.Organization is null)
+        {
+            return null;
+        }
+
+        return new RegisteredAccount(
+            user.Id,
+            user.Name,
+            membership.OrganizationId,
+            membership.Organization.Name,
+            membership.Role);
+    }
+
     private async Task<Organization> ResolveOrganizationAsync(CancellationToken cancellationToken)
     {
         db.TenantFilterEnabled = false;
