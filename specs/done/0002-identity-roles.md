@@ -1,6 +1,6 @@
 # Spec 0002 — Kimlik ve roller
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -38,30 +38,30 @@
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Ad, e-posta ve en az 8 karakterlik parola ile kayıt olunur; kişi “Demo Organizasyon”un sahibi olur.
-- [ ] AC-2 — 8 karakterden kısa veya 72 karakterden uzun parola, ya da `@` içermeyen e-posta ile kayıt reddedilir; oturum açılmaz.
-- [ ] AC-3 — Aynı e-posta ile ikinci kayıt reddedilir.
-- [ ] AC-4 — Doğru e-posta ve parola ile giriş, boş müşteri listesini açar; metin “Henüz müşteri yok.”; karne rakamı yoktur.
-- [ ] AC-5 — Yanlış parola veya bilinmeyen e-posta ile giriş olmaz; mesaj hangisinin yanlış olduğunu ayırmaz.
-- [ ] AC-6 — Çıkıştan sonra boş müşteri listesi açılmaz; karşılama kabuğu görünür.
-- [ ] AC-7 — Görüntüleyici kurumun görünen adını değiştiremez. Sahip değiştirebilir. Satış ve finans değiştiremez.
-- [ ] AC-8 — İkinci kayıt yeni bir kurum açar ve o kişi onun sahibi olur. Bu kişi “Demo Organizasyon”un adını ve kullanıcılarını okuyamaz.
-- [ ] AC-9 — Giriş formu boşken alan etiketleri görünür; gönderilirken loading, hata varken alert vardır.
-- [ ] AC-10 — Giriş yapmamış kişi karşılama kabuğunda “Şirket Karnesi” görür.
+- [x] AC-1 — Ad, e-posta ve en az 8 karakterlik parola ile kayıt olunur; kişi “Demo Organizasyon”un sahibi olur.
+- [x] AC-2 — 8 karakterden kısa veya 72 karakterden uzun parola, ya da `@` içermeyen e-posta ile kayıt reddedilir; oturum açılmaz.
+- [x] AC-3 — Aynı e-posta ile ikinci kayıt reddedilir.
+- [x] AC-4 — Doğru e-posta ve parola ile giriş, boş müşteri listesini açar; metin “Henüz müşteri yok.”; karne rakamı yoktur.
+- [x] AC-5 — Yanlış parola veya bilinmeyen e-posta ile giriş olmaz; mesaj hangisinin yanlış olduğunu ayırmaz.
+- [x] AC-6 — Çıkıştan sonra boş müşteri listesi açılmaz; karşılama kabuğu görünür.
+- [x] AC-7 — Görüntüleyici kurumun görünen adını değiştiremez. Sahip değiştirebilir. Satış ve finans değiştiremez.
+- [x] AC-8 — İkinci kayıt yeni bir kurum açar ve o kişi onun sahibi olur. Bu kişi “Demo Organizasyon”un adını ve kullanıcılarını okuyamaz.
+- [x] AC-9 — Giriş formu boşken alan etiketleri görünür; gönderilirken loading, hata varken alert vardır.
+- [x] AC-10 — Giriş yapmamış kişi karşılama kabuğunda “Şirket Karnesi” görür.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 0 |
+| Review findings: real / noise / deferred | 0 / 1 / 0 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
