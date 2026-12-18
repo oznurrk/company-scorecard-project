@@ -14,7 +14,7 @@ public class ApiEndpointTests
     [Fact]
     public async Task Health_WhenDatabaseReachable_Returns200()
     {
-        await using var factory = new SkeletonFactory(db => db.UseInMemoryDatabase(Guid.NewGuid().ToString()), canConnect: true);
+        await using var factory = new ScorecardApiFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/health");
@@ -25,7 +25,7 @@ public class ApiEndpointTests
     [Fact]
     public async Task Health_WhenDatabaseUnreachable_Returns503()
     {
-        await using var factory = new SkeletonFactory(db => db.UseInMemoryDatabase(Guid.NewGuid().ToString()), canConnect: false);
+        await using var factory = new ScorecardApiFactory { CanConnect = false };
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/health");
@@ -36,9 +36,11 @@ public class ApiEndpointTests
     [Fact]
     public async Task Startup_WithUnreachablePostgres_StaysUpAndHealthReturns503()
     {
-        await using var factory = new SkeletonFactory(
-            db => db.UseNpgsql("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2"),
-            canConnect: null);
+        await using var factory = new ScorecardApiFactory
+        {
+            CanConnect = null,
+            ConfigureDb = db => db.UseNpgsql("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2")
+        };
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/health");
@@ -47,38 +49,55 @@ public class ApiEndpointTests
     }
 
     [Fact]
-    public async Task Organizations_WithoutLogin_ReturnsDemoOrganizasyon()
+    public async Task Organizations_WithoutLogin_IsNotFound()
     {
-        var dbName = Guid.NewGuid().ToString();
-        await using var factory = new SkeletonFactory(db => db.UseInMemoryDatabase(dbName), canConnect: true);
+        await using var factory = new ScorecardApiFactory();
         using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/organizations");
-        var body = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Demo Organizasyon", body);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+}
 
-    private sealed class SkeletonFactory(Action<DbContextOptionsBuilder> configureDb, bool? canConnect)
-        : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
+public sealed class ScorecardApiFactory : WebApplicationFactory<Program>
+{
+    public string DatabaseName { get; } = Guid.NewGuid().ToString();
+    public bool? CanConnect { get; init; } = true;
+    public Action<DbContextOptionsBuilder>? ConfigureDb { get; init; }
+
+    public HttpClient CreateCookieClient() =>
+        CreateClient(new WebApplicationFactoryClientOptions
         {
-            builder.UseEnvironment("Development");
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<DbContextOptions<AppDbContext>>();
-                services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-                services.AddDbContext<AppDbContext>(configureDb);
+            HandleCookies = true,
+            AllowAutoRedirect = false
+        });
 
-                if (canConnect is bool value)
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<DbContextOptions<AppDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
+            services.AddDbContext<AppDbContext>(options =>
+            {
+                if (ConfigureDb is not null)
                 {
-                    services.RemoveAll<IDbConnectivity>();
-                    services.AddScoped<IDbConnectivity>(_ => new StubConnectivity(value));
+                    ConfigureDb(options);
+                }
+                else
+                {
+                    options.UseInMemoryDatabase(DatabaseName);
                 }
             });
-        }
+
+            if (CanConnect is bool value)
+            {
+                services.RemoveAll<IDbConnectivity>();
+                services.AddScoped<IDbConnectivity>(_ => new StubConnectivity(value));
+            }
+        });
     }
 
     private sealed class StubConnectivity(bool canConnect) : IDbConnectivity

@@ -9,19 +9,35 @@ public static class DemoOrganizationSeed
 
     public static async Task EnsureDemoOrganizationAsync(AppDbContext db, CancellationToken cancellationToken = default)
     {
-        await db.Database.EnsureCreatedAsync(cancellationToken);
-
-        var exists = await db.Organizations.AnyAsync(o => o.Name == DemoName, cancellationToken);
-        if (exists)
+        var previousFilter = db.TenantFilterEnabled;
+        db.TenantFilterEnabled = false;
+        try
         {
-            return;
+            if (db.Database.IsRelational())
+            {
+                await db.Database.MigrateAsync(cancellationToken);
+            }
+            else
+            {
+                await db.Database.EnsureCreatedAsync(cancellationToken);
+            }
+
+            var exists = await db.Organizations.AnyAsync(o => o.Name == DemoName, cancellationToken);
+            if (exists)
+            {
+                return;
+            }
+
+            db.Organizations.Add(new Organization
+            {
+                Id = Guid.NewGuid(),
+                Name = DemoName
+            });
+            await db.SaveChangesAsync(cancellationToken);
         }
-
-        db.Organizations.Add(new Organization
+        finally
         {
-            Id = Guid.NewGuid(),
-            Name = DemoName
-        });
-        await db.SaveChangesAsync(cancellationToken);
+            db.TenantFilterEnabled = previousFilter;
+        }
     }
 }

@@ -1,6 +1,12 @@
+using System.Security.Claims;
 using CompanyScorecard.Api.Data;
+using CompanyScorecard.Api.Data.Entities;
 using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
+using CompanyScorecard.Api.Modules.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyHeader().AllowAnyMethod().WithOrigins(
+        policy.AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithOrigins(
             "http://localhost:5173",
             "http://127.0.0.1:5173"));
 });
@@ -21,6 +27,28 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<IDbConnectivity, EfDbConnectivity>();
+builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddScoped<OrganizationService>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "scorecard.auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database");
 
@@ -29,6 +57,20 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var db = context.RequestServices.GetRequiredService<AppDbContext>();
+    db.TenantFilterEnabled = true;
+    var orgClaim = context.User.FindFirst("org_id")?.Value;
+    if (Guid.TryParse(orgClaim, out var organizationId))
+    {
+        db.CurrentOrganizationId = organizationId;
+    }
+
+    await next();
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -37,13 +79,98 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 
-app.MapGet("/api/organizations", async (AppDbContext db, CancellationToken ct) =>
+app.MapPost("/api/auth/register", async (
+    RegisterBody body,
+    RegistrationService registration,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
 {
-    var orgs = await db.Organizations
-        .OrderBy(o => o.Name)
-        .Select(o => new { o.Id, o.Name })
-        .ToListAsync(ct);
-    return Results.Ok(orgs);
+    var outcome = await registration.RegisterAsync(body.Name, body.Email, body.Password, cancellationToken);
+    if (!outcome.Succeeded || outcome.Account is null || outcome.Failure is not null)
+    {
+        var failure = outcome.Failure!;
+        return AuthResults.Problem(failure.Status, failure.Code, failure.Title);
+    }
+
+    await AuthResults.SignInAsync(http, outcome.Account);
+    return Results.Ok(AuthResults.AccountBody(outcome.Account));
+});
+
+app.MapPost("/api/auth/login", async (
+    LoginBody body,
+    RegistrationService registration,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    var account = await registration.LoginAsync(body.Email, body.Password, cancellationToken);
+    if (account is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "E-posta veya parola hatalı.");
+    }
+
+    await AuthResults.SignInAsync(http, account);
+    return Results.Ok(AuthResults.AccountBody(account));
+});
+
+app.MapPost("/api/auth/logout", async (HttpContext http) =>
+{
+    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.NoContent();
+});
+
+app.MapGet("/api/me", async (HttpContext http, OrganizationService organizations, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var userId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var session = await organizations.ReadSessionAsync(userId, cancellationToken);
+    if (session is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(new
+    {
+        name = session.Name,
+        role = session.Role.ToString(),
+        organizationName = session.OrganizationName,
+        organizations = session.OrganizationNames,
+        members = session.Members.Select(member => new { member.Name, member.Email })
+    });
+});
+
+app.MapPatch("/api/organization", async (
+    RenameBody body,
+    HttpContext http,
+    OrganizationService organizations,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var userId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var outcome = await organizations.RenameAsync(userId, body.Name, cancellationToken);
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Status != StatusCodes.Status200OK)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(new { organizationName = outcome.OrganizationName });
 });
 
 var shouldSeed = app.Environment.IsDevelopment()
@@ -66,3 +193,38 @@ if (shouldSeed)
 app.Run();
 
 public partial class Program;
+
+public sealed record RegisterBody(string? Name, string? Email, string? Password);
+public sealed record LoginBody(string? Email, string? Password);
+public sealed record RenameBody(string? Name);
+
+public static class AuthResults
+{
+    public static IResult Problem(int status, string code, string title) =>
+        Results.Problem(
+            title: title,
+            statusCode: status,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
+
+    public static object AccountBody(RegisteredAccount account) => new
+    {
+        name = account.Name,
+        role = account.Role.ToString(),
+        organizationName = account.OrganizationName
+    };
+
+    public static Task SignInAsync(HttpContext http, RegisteredAccount account)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, account.UserId.ToString()),
+            new(ClaimTypes.Name, account.Name),
+            new("org_id", account.OrganizationId.ToString()),
+            new(ClaimTypes.Role, account.Role.ToString())
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        return http.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
+    }
+}
