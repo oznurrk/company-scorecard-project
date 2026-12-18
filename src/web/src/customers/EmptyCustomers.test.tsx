@@ -16,7 +16,7 @@ describe('EmptyCustomers', () => {
     expect(screen.getByRole('heading', { name: 'Henüz müşteri yok.' })).toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/hedef/i)).not.toBeInTheDocument()
-    expect(screen.queryByText('Yeni müşteri')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
   })
 
   it('shows the organization name action only to the owner', () => {
@@ -27,7 +27,26 @@ describe('EmptyCustomers', () => {
       rerender(<EmptyCustomers me={me(role)} onLogout={() => undefined} />)
       expect(screen.queryByLabelText('Kurum adı')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Kaydet' })).not.toBeInTheDocument()
+      if (role === 'Sales') {
+        expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
+      } else {
+        expect(screen.queryByRole('button', { name: 'Yeni müşteri' })).not.toBeInTheDocument()
+      }
     }
+  })
+
+  it('shows the tag on the card', () => {
+    render(
+      <EmptyCustomers
+        me={me('Owner')}
+        customers={[{ id: '1', name: 'Ada Ltd', contact: '', tags: ['vip'] }]}
+        onLogout={() => undefined}
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Ada Ltd' })).toBeInTheDocument()
+    expect(screen.getByText('vip')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Henüz müşteri yok.' })).not.toBeInTheDocument()
   })
 
   it('shows loading and a stack-free error', () => {
