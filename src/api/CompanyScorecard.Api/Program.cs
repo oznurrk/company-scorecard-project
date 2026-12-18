@@ -3,6 +3,7 @@ using CompanyScorecard.Api.Data;
 using CompanyScorecard.Api.Data.Entities;
 using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
+using CompanyScorecard.Api.Modules.Customers;
 using CompanyScorecard.Api.Modules.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -30,6 +31,7 @@ builder.Services.AddScoped<IDbConnectivity, EfDbConnectivity>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<OrganizationService>();
+builder.Services.AddScoped<CustomerService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -173,6 +175,64 @@ app.MapPatch("/api/organization", async (
     return Results.Ok(new { organizationName = outcome.OrganizationName });
 });
 
+app.MapGet("/api/customers", async (HttpContext http, CustomerService customers, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(await customers.ListAsync(cancellationToken));
+});
+
+app.MapPost("/api/customers", async (
+    CustomerBody body,
+    HttpContext http,
+    CustomerService customers,
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    if (!Enum.TryParse<MemberRole>(http.User.FindFirstValue(ClaimTypes.Role), out var role))
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var outcome = await customers.CreateAsync(
+        role,
+        db.CurrentOrganizationId,
+        body.Name,
+        body.Contact,
+        body.Tags,
+        cancellationToken);
+    return ToCustomerResult(outcome, created: true);
+});
+
+app.MapPatch("/api/customers/{id:guid}", async (
+    Guid id,
+    CustomerBody body,
+    HttpContext http,
+    CustomerService customers,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    if (!Enum.TryParse<MemberRole>(http.User.FindFirstValue(ClaimTypes.Role), out var role))
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var outcome = await customers.UpdateAsync(role, id, body.Name, body.Contact, body.Tags, cancellationToken);
+    return ToCustomerResult(outcome, created: false);
+});
+
 var shouldSeed = app.Environment.IsDevelopment()
     && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -190,6 +250,28 @@ if (shouldSeed)
     }
 }
 
+static IResult ToCustomerResult(CustomerOutcome outcome, bool created)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Card is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Müşteri bulunamadı.");
+    }
+
+    return created
+        ? Results.Created($"/api/customers/{outcome.Card.Id}", outcome.Card)
+        : Results.Ok(outcome.Card);
+}
+
 app.Run();
 
 public partial class Program;
@@ -197,6 +279,7 @@ public partial class Program;
 public sealed record RegisterBody(string? Name, string? Email, string? Password);
 public sealed record LoginBody(string? Email, string? Password);
 public sealed record RenameBody(string? Name);
+public sealed record CustomerBody(string? Name, string? Contact, string? Tags);
 
 public static class AuthResults
 {
