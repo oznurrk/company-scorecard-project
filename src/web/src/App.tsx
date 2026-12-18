@@ -202,9 +202,14 @@ export default function App({
             if (typeof result === 'string') {
               return result
             }
-            setCustomers((current) =>
-              id ? current.map((item) => (item.id === id ? result : item)) : [...current, result],
-            )
+            const listed = await (loadCustomers ?? fetchCustomers)()
+            if (typeof listed === 'string') {
+              setCustomers((current) =>
+                id ? current.map((item) => (item.id === id ? result : item)) : [...current, result],
+              )
+            } else {
+              setCustomers(listed)
+            }
             return null
           }}
           onLogout={() => {

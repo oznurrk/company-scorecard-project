@@ -100,20 +100,25 @@ describe('App shell', () => {
   })
 
   it('shows the created customer and removes the empty sentence', async () => {
+    const cards: { id: string; name: string; contact: string; tags: string[] }[] = []
     render(
       <App
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
-        loadCustomers={async () => []}
-        writeCustomer={async (draft) => ({
-          id: '1',
-          name: draft.name.trim(),
-          contact: draft.contact.trim(),
-          tags: draft.tags
-            .split(',')
-            .map((tag) => tag.trim())
-            .filter((tag) => tag.length > 0),
-        })}
+        loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        writeCustomer={async (draft) => {
+          const saved = {
+            id: '1',
+            name: draft.name.trim(),
+            contact: draft.contact.trim(),
+            tags: draft.tags
+              .split(',')
+              .map((tag) => tag.trim())
+              .filter((tag) => tag.length > 0),
+          }
+          cards.push(saved)
+          return saved
+        }}
       />,
     )
 
@@ -129,17 +134,25 @@ describe('App shell', () => {
   })
 
   it('shows the edited name in the list', async () => {
+    const cards = [{ id: '1', name: 'Eski', contact: '', tags: [] as string[] }]
     render(
       <App
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
-        loadCustomers={async () => [{ id: '1', name: 'Eski', contact: '', tags: [] }]}
-        writeCustomer={async (draft, id) => ({
-          id: id ?? '1',
-          name: draft.name,
-          contact: draft.contact,
-          tags: [],
-        })}
+        loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        writeCustomer={async (draft, id) => {
+          const saved = {
+            id: id ?? '1',
+            name: draft.name,
+            contact: draft.contact,
+            tags: [] as string[],
+          }
+          const index = cards.findIndex((card) => card.id === saved.id)
+          if (index >= 0) {
+            cards[index] = saved
+          }
+          return saved
+        }}
       />,
     )
 
