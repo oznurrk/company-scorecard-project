@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createCustomer, fetchCustomers, updateCustomer, type Customer, type CustomerDraft } from './api/customers'
 import { fetchHealth } from './api/health'
 import {
   fetchSession,
@@ -26,6 +27,8 @@ type AppProps = {
   submitRegister?: (name: string, email: string, password: string) => Promise<string | null>
   submitLogout?: () => Promise<void>
   submitRename?: (name: string) => Promise<string | null>
+  loadCustomers?: () => Promise<Customer[] | string>
+  writeCustomer?: (draft: CustomerDraft, id?: string) => Promise<Customer | string>
 }
 
 export default function App({
@@ -35,12 +38,17 @@ export default function App({
   submitRegister,
   submitLogout,
   submitRename,
+  loadCustomers,
+  writeCustomer,
 }: AppProps) {
   const [phase, setPhase] = useState<Phase>('session-loading')
   const [me, setMe] = useState<Me | null>(null)
   const [sessionError, setSessionError] = useState<string | null>(null)
   const [healthState, setHealthState] = useState<ScreenState>('loading')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [customerState, setCustomerState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [customerError, setCustomerError] = useState<string | null>(null)
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -97,6 +105,33 @@ export default function App({
       cancelled = true
     }
   }, [phase, loadHealth])
+
+  useEffect(() => {
+    if (phase !== 'customers') {
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      setCustomerState('loading')
+      const result = await (loadCustomers ?? fetchCustomers)()
+      if (cancelled) {
+        return
+      }
+      if (typeof result === 'string') {
+        setCustomerState('error')
+        setCustomerError(result)
+        return
+      }
+      setCustomers(result)
+      setCustomerError(null)
+      setCustomerState('ready')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [phase, loadCustomers])
 
   return (
     <main className={phase === 'customers' ? 'shell shell-app' : 'shell'}>
@@ -155,6 +190,23 @@ export default function App({
       {phase === 'customers' && me && (
         <EmptyCustomers
           me={me}
+          state={customerState}
+          errorMessage={customerError}
+          customers={customers}
+          onSave={async (draft, id) => {
+            const write =
+              writeCustomer ??
+              ((body: CustomerDraft, cardId?: string) =>
+                cardId ? updateCustomer(cardId, body) : createCustomer(body))
+            const result = await write(draft, id)
+            if (typeof result === 'string') {
+              return result
+            }
+            setCustomers((current) =>
+              id ? current.map((item) => (item.id === id ? result : item)) : [...current, result],
+            )
+            return null
+          }}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
