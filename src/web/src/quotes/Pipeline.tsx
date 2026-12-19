@@ -242,6 +242,22 @@ export function QuoteForm({ customers, initial, onSubmit }: QuoteFormProps) {
       setError('Başlık gerekli.')
       return
     }
+    if (!customers.some((customer) => customer.id === customerId)) {
+      setError('Müşteri gerekli.')
+      return
+    }
+    if (!isWholeAmount(amount)) {
+      setError('Tutar 1 ile 999999999 arasında olmalı.')
+      return
+    }
+    if (!validUntil) {
+      setError('Geçerlilik gerekli.')
+      return
+    }
+    if (validUntil < todayStamp()) {
+      setError('Geçerlilik bugünden önce olamaz.')
+      return
+    }
     setSubmitting(true)
     setError(null)
     const message = await onSubmit({ customerId, title, amount, validUntil, scopeNote })
@@ -293,6 +309,35 @@ export function QuoteForm({ customers, initial, onSubmit }: QuoteFormProps) {
       )}
     </form>
   )
+}
+
+function todayStamp(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+function isWholeAmount(amount: string): boolean {
+  const raw = amount.trim().replace(/ /g, '')
+  if (raw.includes(',')) {
+    return false
+  }
+  const digits = raw.includes('.') ? raw.split('.') : [raw]
+  if (raw.includes('.')) {
+    if (digits.length < 2 || digits[0].length === 0 || digits[0].length > 3) {
+      return false
+    }
+    if (digits.slice(1).some((part) => part.length !== 3 || !/^\d+$/.test(part))) {
+      return false
+    }
+  }
+  const joined = digits.join('')
+  if (!/^\d+$/.test(joined)) {
+    return false
+  }
+  const value = Number(joined)
+  return value >= 1 && value <= 999999999
 }
 
 function RevisionForm({

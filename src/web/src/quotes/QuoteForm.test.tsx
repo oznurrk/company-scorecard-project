@@ -25,6 +25,32 @@ describe('QuoteForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Başlık gerekli.')
   })
 
+  it('shows an alert for amount, kuruş, validity and missing customer', async () => {
+    const { rerender } = render(<QuoteForm customers={customers} onSubmit={async () => null} />)
+
+    fireEvent.change(screen.getByLabelText('Başlık'), { target: { value: 'Cephe' } })
+    fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Geçerlilik'), { target: { value: '2099-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tutar 1 ile 999999999 arasında olmalı.')
+
+    fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '10,5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tutar 1 ile 999999999 arasında olmalı.')
+
+    fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '1000' } })
+    fireEvent.change(screen.getByLabelText('Geçerlilik'), { target: { value: '2020-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Geçerlilik bugünden önce olamaz.')
+
+    rerender(<QuoteForm customers={[]} onSubmit={async () => null} />)
+    fireEvent.change(screen.getByLabelText('Başlık'), { target: { value: 'Cephe' } })
+    fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '1000' } })
+    fireEvent.change(screen.getByLabelText('Geçerlilik'), { target: { value: '2099-01-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Müşteri gerekli.')
+  })
+
   it('shows loading while submitting', async () => {
     let finish!: (value: string | null) => void
     const pending = new Promise<string | null>((resolve) => {
@@ -34,7 +60,7 @@ describe('QuoteForm', () => {
 
     fireEvent.change(screen.getByLabelText('Başlık'), { target: { value: 'Cephe' } })
     fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '1000' } })
-    fireEvent.change(screen.getByLabelText('Geçerlilik'), { target: { value: '2026-12-19' } })
+    fireEvent.change(screen.getByLabelText('Geçerlilik'), { target: { value: '2099-01-01' } })
     fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Gönderiliyor…')
