@@ -59,6 +59,20 @@ describe('Jobs', () => {
     expect(screen.getByText(/TKF-2026-001/)).toBeInTheDocument()
   })
 
+  it('shows the new job action to sales', () => {
+    render(
+      <Jobs
+        me={me('Sales')}
+        customers={[customer]}
+        jobs={[]}
+        onOpenCustomers={() => undefined}
+        onOpenQuotes={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Yeni iş' })).toBeInTheDocument()
+  })
+
   it('hides the new job action from finance and viewer', () => {
     const { rerender } = render(
       <Jobs

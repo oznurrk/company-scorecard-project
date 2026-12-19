@@ -342,6 +342,19 @@ describe('Pipeline', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Yalnız gönderilmiş teklif kazanılır.')
   })
 
+  it('shows the win action to sales', () => {
+    render(
+      <Pipeline
+        me={me('Sales')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Kazan' })).toBeInTheDocument()
+  })
+
   it('hides the win action from finance and viewer', () => {
     const sent = { ...draft, status: 'GÖNDERİLDİ' }
     const { rerender } = render(
