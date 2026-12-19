@@ -1,6 +1,6 @@
 # Spec 0003 — Müşteri kartı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done
@@ -37,30 +37,30 @@ Satış ve sahip, tekliflerin bağlanacağı hafif müşteri kartını kendi kur
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Sahip unvan ile kart oluşturur; liste bu unvanı gösterir ve “Henüz müşteri yok.” kalkar.
-- [ ] AC-2 — Boş veya 200 karakterden uzun unvan reddedilir; satır eklenmez; formda alert vardır.
-- [ ] AC-3 — Satış kart oluşturabilir. Finans ve görüntüleyici oluşturamaz, değiştiremez ve “Yeni müşteri” görmez.
-- [ ] AC-4 — Başka kurumun kullanıcısı kartın unvanını, iletişimini ve etiketlerini göremez.
-- [ ] AC-5 — Giriş yapmamış kişi listeyi ve oluşturmayı açamaz.
-- [ ] AC-6 — Sahip unvanı değiştirir; liste yeni unvanı gösterir.
-- [ ] AC-7 — Müşteri yokken metin “Henüz müşteri yok.” durur; sahip “Yeni müşteri” görür; karne rakamı ve teklif hattı yoktur.
-- [ ] AC-8 — İletişim boş kalabilir. Etiketler kaydolur ve kartta görünür. Sekizden fazla veya 40 karakterden uzun etiket reddedilir.
-- [ ] AC-9 — Liste yüklenirken loading, hata varken yığınsız alert vardır.
-- [ ] AC-10 — Form boşken Unvan, İletişim ve Etiketler etiketleri görünür; gönderilirken loading vardır.
+- [x] AC-1 — Sahip unvan ile kart oluşturur; liste bu unvanı gösterir ve “Henüz müşteri yok.” kalkar.
+- [x] AC-2 — Boş veya 200 karakterden uzun unvan reddedilir; satır eklenmez; formda alert vardır.
+- [x] AC-3 — Satış kart oluşturabilir. Finans ve görüntüleyici oluşturamaz, değiştiremez ve “Yeni müşteri” görmez.
+- [x] AC-4 — Başka kurumun kullanıcısı kartın unvanını, iletişimini ve etiketlerini göremez.
+- [x] AC-5 — Giriş yapmamış kişi listeyi ve oluşturmayı açamaz.
+- [x] AC-6 — Sahip unvanı değiştirir; liste yeni unvanı gösterir.
+- [x] AC-7 — Müşteri yokken metin “Henüz müşteri yok.” durur; sahip “Yeni müşteri” görür; karne rakamı ve teklif hattı yoktur.
+- [x] AC-8 — İletişim boş kalabilir. Etiketler kaydolur ve kartta görünür. Sekizden fazla veya 40 karakterden uzun etiket reddedilir.
+- [x] AC-9 — Liste yüklenirken loading, hata varken yığınsız alert vardır.
+- [x] AC-10 — Form boşken Unvan, İletişim ve Etiketler etiketleri görünür; gönderilirken loading vardır.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 0 |
+| Review findings: real / noise / deferred | 0 / 0 / 0 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
