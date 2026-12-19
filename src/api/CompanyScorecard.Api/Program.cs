@@ -5,6 +5,7 @@ using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
 using CompanyScorecard.Api.Modules.Customers;
 using CompanyScorecard.Api.Modules.Identity;
+using CompanyScorecard.Api.Modules.Quotes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,8 @@ builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<OrganizationService>();
 builder.Services.AddScoped<CustomerService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<QuoteService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -233,6 +236,140 @@ app.MapPatch("/api/customers/{id:guid}", async (
     return ToCustomerResult(outcome, created: false);
 });
 
+app.MapGet("/api/quotes", async (HttpContext http, QuoteService quotes, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(await quotes.ListOpenAsync(cancellationToken));
+});
+
+app.MapPost("/api/quotes", async (
+    QuoteBody body,
+    HttpContext http,
+    QuoteService quotes,
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    var outcome = await quotes.CreateAsync(
+        role,
+        db.CurrentOrganizationId,
+        http.User.FindFirstValue(ClaimTypes.Name) ?? "",
+        body.CustomerId,
+        body.Title,
+        body.Amount,
+        body.ValidUntil,
+        body.ScopeNote,
+        cancellationToken);
+    return ToQuoteResult(outcome, created: true);
+});
+
+app.MapPatch("/api/quotes/{id:guid}", async (
+    Guid id,
+    QuoteBody body,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    var outcome = await quotes.UpdateDraftAsync(
+        role,
+        id,
+        body.CustomerId,
+        body.Title,
+        body.Amount,
+        body.ValidUntil,
+        body.ScopeNote,
+        cancellationToken);
+    return ToQuoteResult(outcome, created: false);
+});
+
+app.MapPost("/api/quotes/{id:guid}/send", async (
+    Guid id,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToQuoteResult(await quotes.SendAsync(role, id, cancellationToken), created: false);
+});
+
+app.MapPost("/api/quotes/{id:guid}/revisions", async (
+    Guid id,
+    RevisionBody body,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToQuoteResult(await quotes.ReviseAsync(role, id, body.Amount, body.ScopeNote, cancellationToken), created: false);
+});
+
+app.MapGet("/api/quotes/{id:guid}/revisions", async (
+    Guid id,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var revisions = await quotes.ListRevisionsAsync(id, cancellationToken);
+    return revisions is null
+        ? AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Teklif bulunamadı.")
+        : Results.Ok(revisions);
+});
+
+app.MapPost("/api/quotes/{id:guid}/lose", async (
+    Guid id,
+    LoseBody body,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToQuoteResult(await quotes.LoseAsync(role, id, body.Reason, cancellationToken), created: false);
+});
+
+app.MapPost("/api/quotes/{id:guid}/withdraw", async (
+    Guid id,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToQuoteResult(await quotes.WithdrawAsync(role, id, cancellationToken), created: false);
+});
+
 var shouldSeed = app.Environment.IsDevelopment()
     && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -248,6 +385,40 @@ if (shouldSeed)
     {
         app.Logger.LogError(ex, "Demo seed skipped: database unreachable at startup");
     }
+}
+
+static bool TryWriter(HttpContext http, out MemberRole role, out IResult unauthorized)
+{
+    role = default;
+    unauthorized = AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return false;
+    }
+
+    return Enum.TryParse(http.User.FindFirstValue(ClaimTypes.Role), out role);
+}
+
+static IResult ToQuoteResult(QuoteOutcome outcome, bool created)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Quote is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Teklif bulunamadı.");
+    }
+
+    return created
+        ? Results.Created($"/api/quotes/{outcome.Quote.Id}", outcome.Quote)
+        : Results.Ok(outcome.Quote);
 }
 
 static IResult ToCustomerResult(CustomerOutcome outcome, bool created)
@@ -280,6 +451,9 @@ public sealed record RegisterBody(string? Name, string? Email, string? Password)
 public sealed record LoginBody(string? Email, string? Password);
 public sealed record RenameBody(string? Name);
 public sealed record CustomerBody(string? Name, string? Contact, string? Tags);
+public sealed record QuoteBody(Guid? CustomerId, string? Title, string? Amount, string? ValidUntil, string? ScopeNote);
+public sealed record RevisionBody(string? Amount, string? ScopeNote);
+public sealed record LoseBody(string? Reason);
 
 public static class AuthResults
 {
