@@ -300,6 +300,28 @@ describe('Pipeline', () => {
     expect(screen.getByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
   })
 
+  it('shows loading while a win is saved', async () => {
+    let resolveWin!: (value: string | null) => void
+    const pending = new Promise<string | null>((resolve) => {
+      resolveWin = resolve
+    })
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onWin={() => pending}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Gönderiliyor…')
+    resolveWin(null)
+  })
+
   it('shows an alert when winning is rejected', async () => {
     render(
       <Pipeline

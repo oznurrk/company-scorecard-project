@@ -416,13 +416,17 @@ function WinForm({ onSubmit }: { onSubmit: (allocation: AllocationDraft) => Prom
   const [installmentCount, setInstallmentCount] = useState('3')
   const [endPeriod, setEndPeriod] = useState('')
   const [manualLines, setManualLines] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   return (
     <form
       className="card-form"
       onSubmit={(event) => {
         event.preventDefault()
-        void onSubmit(allocationFrom(template, startPeriod, installmentCount, endPeriod, manualLines))
+        setSubmitting(true)
+        void onSubmit(allocationFrom(template, startPeriod, installmentCount, endPeriod, manualLines)).finally(() =>
+          setSubmitting(false),
+        )
       }}
     >
       <AllocationFields
@@ -437,7 +441,13 @@ function WinForm({ onSubmit }: { onSubmit: (allocation: AllocationDraft) => Prom
         onEndPeriod={setEndPeriod}
         onManualLines={setManualLines}
       />
-      <button type="submit">Kazanmayı kaydet</button>
+      {submitting ? (
+        <p className="status" role="status">
+          Gönderiliyor…
+        </p>
+      ) : (
+        <button type="submit">Kazanmayı kaydet</button>
+      )}
     </form>
   )
 }
