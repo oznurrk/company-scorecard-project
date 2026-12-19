@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { MemberRole } from '../api/session'
 import type { Quote } from '../api/quotes'
@@ -270,16 +271,26 @@ describe('Pipeline', () => {
 
   it('wins a sent quote from the start period and allocation form', async () => {
     const sent = { ...draft, status: 'GÖNDERİLDİ' }
-    const { rerender } = render(
-      <Pipeline
-        me={me('Owner')}
-        customers={[customer]}
-        quotes={[sent]}
-        onOpenCustomers={() => undefined}
-        onLogout={() => undefined}
-        onWin={async () => null}
-      />,
-    )
+    const wins: { id: string; startPeriod: string; template: string }[] = []
+    function Harness() {
+      const [quotes, setQuotes] = useState([sent])
+      return (
+        <Pipeline
+          me={me('Owner')}
+          customers={[customer]}
+          quotes={quotes}
+          onOpenCustomers={() => undefined}
+          onLogout={() => undefined}
+          onWin={async (id, allocation) => {
+            wins.push({ id, startPeriod: allocation.startPeriod, template: allocation.template })
+            setQuotes([])
+            return null
+          }}
+        />
+      )
+    }
+
+    render(<Harness />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
     expect(screen.getByLabelText('Başlangıç dönemi')).toBeInTheDocument()
@@ -287,15 +298,7 @@ describe('Pipeline', () => {
     fireEvent.change(screen.getByLabelText('Başlangıç dönemi'), { target: { value: '2026-12' } })
     fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
 
-    rerender(
-      <Pipeline
-        me={me('Owner')}
-        customers={[customer]}
-        quotes={[]}
-        onOpenCustomers={() => undefined}
-        onLogout={() => undefined}
-      />,
-    )
+    await waitFor(() => expect(wins).toEqual([{ id: 'q1', startPeriod: '2026-12', template: 'oneshot' }]))
     expect(screen.queryByRole('button', { name: 'Cephe' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
   })
