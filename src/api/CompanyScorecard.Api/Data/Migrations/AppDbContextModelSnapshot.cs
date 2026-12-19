@@ -50,6 +50,36 @@ namespace CompanyScorecard.Api.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contact")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("Customers");
+                });
+
             modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Membership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -91,6 +121,15 @@ namespace CompanyScorecard.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Organizations");
+                });
+
+            modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Customer", b =>
+                {
+                    b.HasOne("CompanyScorecard.Api.Data.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Membership", b =>

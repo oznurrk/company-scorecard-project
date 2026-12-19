@@ -62,6 +62,7 @@ describe('App shell', () => {
       <App
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => (signedIn ? { state: 'ready', me: owner } : { state: 'anonymous' })}
+        loadCustomers={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -78,7 +79,7 @@ describe('App shell', () => {
     expect(screen.queryByText(EMPTY_STATE_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/hedef/i)).not.toBeInTheDocument()
-    expect(screen.queryByText('Yeni müşteri')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
   })
 
   it('returns to the welcome shell after logout', async () => {
@@ -86,6 +87,7 @@ describe('App shell', () => {
       <App
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -95,5 +97,70 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Şirket Karnesi' })).toBeInTheDocument()
     expect(await screen.findByText(EMPTY_STATE_TEXT)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Henüz müşteri yok.' })).not.toBeInTheDocument()
+  })
+
+  it('shows the created customer and removes the empty sentence', async () => {
+    const cards: { id: string; name: string; contact: string; tags: string[] }[] = []
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        writeCustomer={async (draft) => {
+          const saved = {
+            id: '1',
+            name: draft.name.trim(),
+            contact: draft.contact.trim(),
+            tags: draft.tags
+              .split(',')
+              .map((tag) => tag.trim())
+              .filter((tag) => tag.length > 0),
+          }
+          cards.push(saved)
+          return saved
+        }}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni müşteri' }))
+    fireEvent.change(screen.getByLabelText('Unvan'), { target: { value: 'Ada Ltd' } })
+    fireEvent.change(screen.getByLabelText('Etiketler'), { target: { value: 'vip' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kartı kaydet' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ada Ltd' })).toBeInTheDocument()
+    expect(screen.getByText('vip')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Henüz müşteri yok.' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
+  })
+
+  it('shows the edited name in the list', async () => {
+    const cards = [{ id: '1', name: 'Eski', contact: '', tags: [] as string[] }]
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        writeCustomer={async (draft, id) => {
+          const saved = {
+            id: id ?? '1',
+            name: draft.name,
+            contact: draft.contact,
+            tags: [] as string[],
+          }
+          const index = cards.findIndex((card) => card.id === saved.id)
+          if (index >= 0) {
+            cards[index] = saved
+          }
+          return saved
+        }}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Eski' }))
+    fireEvent.change(screen.getByLabelText('Unvan'), { target: { value: 'Yeni Unvan' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kartı kaydet' }))
+
+    expect(await screen.findByRole('heading', { name: 'Yeni Unvan' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Eski' })).not.toBeInTheDocument()
   })
 })
