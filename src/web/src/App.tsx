@@ -17,10 +17,13 @@ import {
 } from './api/quotes'
 import {
   cancelJob,
+  collectLine,
   completeJob,
   createJob,
   fetchJobLines,
   fetchJobs,
+  undoCollect,
+  type CollectDraft,
   type Job,
   type JobDraft,
   type RevenueLine,
@@ -97,6 +100,26 @@ export default function App({
   const [lineError, setLineError] = useState<string | null>(null)
   const [lineJobId, setLineJobId] = useState<string | null>(null)
   const lineRequest = useRef(0)
+  const lineJobIdRef = useRef<string | null>(null)
+
+  async function refreshOpenJobLines(jobId: string) {
+    if (lineJobIdRef.current !== jobId) {
+      return null
+    }
+    const token = ++lineRequest.current
+    const listed = await fetchJobLines(jobId)
+    if (token !== lineRequest.current || lineJobIdRef.current !== jobId) {
+      return null
+    }
+    if (typeof listed === 'string') {
+      setLineState('error')
+      setLineError(listed)
+      return listed
+    }
+    setLines(listed)
+    setLineState('ready')
+    return null
+  }
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -515,6 +538,7 @@ export default function App({
           }}
           onOpenLines={async (id) => {
             const token = ++lineRequest.current
+            lineJobIdRef.current = id
             setLineJobId(id)
             setLineState('loading')
             setLineError(null)
@@ -530,6 +554,20 @@ export default function App({
             }
             setLines(listed)
             setLineState('ready')
+          }}
+          onCollect={async (jobId: string, period: string, draft: CollectDraft) => {
+            const result = await collectLine(jobId, period, draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            return refreshOpenJobLines(jobId)
+          }}
+          onUndo={async (jobId: string, period: string) => {
+            const result = await undoCollect(jobId, period)
+            if (typeof result === 'string') {
+              return result
+            }
+            return refreshOpenJobLines(jobId)
           }}
         />
       )}

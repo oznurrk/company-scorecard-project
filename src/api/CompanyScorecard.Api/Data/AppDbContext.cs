@@ -103,6 +103,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Period).HasMaxLength(7).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.Property(x => x.Note).HasMaxLength(200);
             entity.HasIndex(x => new { x.JobId, x.Period }).IsUnique();
             entity.HasOne<Job>().WithMany().HasForeignKey(x => x.JobId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);

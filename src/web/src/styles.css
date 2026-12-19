@@ -192,6 +192,10 @@ button.link {
   gap: 0.35rem;
 }
 
+.revision-list button {
+  margin-left: 0.5rem;
+}
+
 .sidebar .link,
 .sidebar .nav-current {
   display: block;

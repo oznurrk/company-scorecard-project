@@ -8,4 +8,6 @@ public class RevenueLine
     public string Period { get; set; } = "";
     public decimal Amount { get; set; }
     public string Status { get; set; } = "BEKLIYOR";
+    public DateOnly? CollectedOn { get; set; }
+    public string? Note { get; set; }
 }

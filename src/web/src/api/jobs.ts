@@ -13,6 +13,14 @@ export type RevenueLine = {
   period: string
   amount: string
   status: string
+  collectedOn?: string | null
+  note?: string | null
+  overdue?: boolean
+}
+
+export type CollectDraft = {
+  collectedOn: string
+  note: string
 }
 
 export type AllocationDraft = {
@@ -127,4 +135,42 @@ export function completeJob(id: string, fetchImpl: typeof fetch = fetch) {
 
 export function cancelJob(id: string, fetchImpl: typeof fetch = fetch) {
   return writeJob(`/api/jobs/${id}/cancel`, undefined, fetchImpl)
+}
+
+async function writeLine(
+  path: string,
+  body: unknown,
+  fetchImpl: typeof fetch,
+): Promise<RevenueLine | string> {
+  try {
+    const response = await fetchImpl(path, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as { title?: string } | null
+      return problem?.title ?? writeError
+    }
+    return (await response.json()) as RevenueLine
+  } catch {
+    return writeError
+  }
+}
+
+export function collectLine(
+  jobId: string,
+  period: string,
+  draft: CollectDraft,
+  fetchImpl: typeof fetch = fetch,
+) {
+  return writeLine(`/api/jobs/${jobId}/lines/${period}/collect`, draft, fetchImpl)
+}
+
+export function undoCollect(jobId: string, period: string, fetchImpl: typeof fetch = fetch) {
+  return writeLine(`/api/jobs/${jobId}/lines/${period}/undo`, undefined, fetchImpl)
 }

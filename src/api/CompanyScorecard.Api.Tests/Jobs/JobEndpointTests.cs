@@ -297,6 +297,236 @@ public class JobEndpointTests
         Assert.Equal("TAMAMLANDI", StoredJobStatus(factory, second));
     }
 
+    [Fact]
+    public async Task Owner_CollectsActiveAndCompleted_KeepsAmount()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var client = await RegisterAsync(factory, "ayse@demo.test");
+        var customerId = await CreateCustomerAsync(client, "Ada Ltd");
+        var active = await CreateJobAsync(client, customerId, "1000", OneShot("2026-12"));
+        var collected = await client.PostAsJsonAsync(
+            $"/api/jobs/{active}/lines/2026-12/collect",
+            new { collectedOn = "", note = "  nakit  " });
+        Assert.Equal(HttpStatusCode.OK, collected.StatusCode);
+        var body = JsonDocument.Parse(await collected.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("1000", body.GetProperty("amount").GetString());
+        Assert.Equal("TAHSIL_EDILDI", body.GetProperty("status").GetString());
+        Assert.Equal("2026-12-19", body.GetProperty("collectedOn").GetString());
+        Assert.Equal("nakit", body.GetProperty("note").GetString());
+        Assert.False(body.GetProperty("overdue").GetBoolean());
+
+        var past = await client.PostAsJsonAsync(
+            $"/api/jobs/{active}/lines/2026-12/undo",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, past.StatusCode);
+        var pastCollect = await client.PostAsJsonAsync(
+            $"/api/jobs/{active}/lines/2026-12/collect",
+            new { collectedOn = "2026-11-01", note = "" });
+        Assert.Equal(HttpStatusCode.OK, pastCollect.StatusCode);
+        Assert.Equal("2026-11-01", JsonDocument.Parse(await pastCollect.Content.ReadAsStringAsync()).RootElement.GetProperty("collectedOn").GetString());
+
+        var completed = await CreateJobAsync(client, customerId, "1500", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{completed}/complete", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{completed}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = "tamam" })).StatusCode);
+
+        factory.Clock.Now = DateTimeOffset.Parse("2026-12-19T22:00:00Z");
+        var overnight = await CreateJobAsync(client, customerId, "1100", OneShot("2026-12"));
+        var overnightCollect = await client.PostAsJsonAsync(
+            $"/api/jobs/{overnight}/lines/2026-12/collect",
+            new { collectedOn = "", note = "" });
+        Assert.Equal(HttpStatusCode.OK, overnightCollect.StatusCode);
+        Assert.Equal("2026-12-20", JsonDocument.Parse(await overnightCollect.Content.ReadAsStringAsync()).RootElement.GetProperty("collectedOn").GetString());
+    }
+
+    [Fact]
+    public async Task Collect_RejectsInvalidDateNoteCancelAndSecond()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var client = await RegisterAsync(factory, "ayse@demo.test");
+        var customerId = await CreateCustomerAsync(client, "Ada Ltd");
+        var jobId = await CreateJobAsync(client, customerId, "1000", OneShot("2026-12"));
+        var twoHundred = new string('a', 200);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{jobId}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = twoHundred })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{jobId}/lines/2026-12/undo", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{jobId}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = "   " })).StatusCode);
+        var blank = (await CollectionLinesAsync(client, jobId))[0];
+        Assert.Null(blank.Note);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{jobId}/lines/2026-12/undo", null)).StatusCode);
+
+        await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-12-20", note = "" });
+        await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-02-31", note = "" });
+        await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-12-19", note = new string('b', 201) });
+        var rejected = (await CollectionLinesAsync(client, jobId))[0];
+        Assert.Equal("BEKLIYOR", rejected.Status);
+        Assert.Null(rejected.CollectedOn);
+        Assert.Null(rejected.Note);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{jobId}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = "bir" })).StatusCode);
+        await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-12-19", note = "iki" });
+        Assert.Equal("TAHSIL_EDILDI", (await CollectionLinesAsync(client, jobId))[0].Status);
+        Assert.Equal("bir", (await CollectionLinesAsync(client, jobId))[0].Note);
+
+        var cancelled = await CreateJobAsync(client, customerId, "1200", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{cancelled}/cancel", null)).StatusCode);
+        await AssertCollectRejected(client, cancelled, "2026-12", new { collectedOn = "", note = "" });
+        Assert.Equal("BEKLIYOR", (await CollectionLinesAsync(client, cancelled))[0].Status);
+    }
+
+    [Fact]
+    public async Task Owner_UndoesCollection_AndRejectsWaitingOrCancelled()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var client = await RegisterAsync(factory, "ayse@demo.test");
+        var customerId = await CreateCustomerAsync(client, "Ada Ltd");
+        var jobId = await CreateJobAsync(client, customerId, "1000", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{jobId}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = "not" })).StatusCode);
+        var undone = await client.PostAsync($"/api/jobs/{jobId}/lines/2026-12/undo", null);
+        Assert.Equal(HttpStatusCode.OK, undone.StatusCode);
+        var line = (await CollectionLinesAsync(client, jobId))[0];
+        Assert.Equal("BEKLIYOR", line.Status);
+        Assert.Null(line.CollectedOn);
+        Assert.Null(line.Note);
+
+        await IdentityHttp.AssertProblemAsync(
+            await client.PostAsync($"/api/jobs/{jobId}/lines/2026-12/undo", null),
+            HttpStatusCode.UnprocessableEntity,
+            "LINE_NOT_COLLECTED");
+        Assert.Equal("BEKLIYOR", (await CollectionLinesAsync(client, jobId))[0].Status);
+
+        var completed = await CreateJobAsync(client, customerId, "1300", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{completed}/complete", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{completed}/lines/2026-12/collect",
+            new { collectedOn = "", note = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{completed}/lines/2026-12/undo", null)).StatusCode);
+
+        var cancelled = await CreateJobAsync(client, customerId, "1400", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/jobs/{cancelled}/cancel", null)).StatusCode);
+        await IdentityHttp.AssertProblemAsync(
+            await client.PostAsync($"/api/jobs/{cancelled}/lines/2026-12/undo", null),
+            HttpStatusCode.UnprocessableEntity,
+            "JOB_CANCELLED");
+    }
+
+    [Fact]
+    public async Task Overdue_IsComputedAndClearsWhenCollected()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var client = await RegisterAsync(factory, "ayse@demo.test");
+        var customerId = await CreateCustomerAsync(client, "Ada Ltd");
+        var past = await CreateJobAsync(client, customerId, "1000", OneShot("2026-11"));
+        var current = await CreateJobAsync(client, customerId, "1000", OneShot("2026-12"));
+        var pastLine = (await CollectionLinesAsync(client, past))[0];
+        Assert.Equal("BEKLIYOR", pastLine.Status);
+        Assert.True(pastLine.Overdue);
+        Assert.False((await CollectionLinesAsync(client, current))[0].Overdue);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            $"/api/jobs/{past}/lines/2026-11/collect",
+            new { collectedOn = "2026-12-19", note = "" })).StatusCode);
+        var collected = (await CollectionLinesAsync(client, past))[0];
+        Assert.Equal("TAHSIL_EDILDI", collected.Status);
+        Assert.False(collected.Overdue);
+    }
+
+    [Fact]
+    public async Task Finance_Collects_SalesAndViewer_ReadOnly()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var owner = await RegisterAsync(factory, "ayse@demo.test");
+        var customerId = await CreateCustomerAsync(owner, "Ada Ltd");
+        await AddMemberAsync(factory, "ayse@demo.test", MemberRole.Sales, "satis@demo.test");
+        await AddMemberAsync(factory, "ayse@demo.test", MemberRole.Finance, "finans@demo.test");
+        await AddMemberAsync(factory, "ayse@demo.test", MemberRole.Viewer, "izle@demo.test");
+        var active = await CreateJobAsync(owner, customerId, "1000", OneShot("2026-11"));
+        var completed = await CreateJobAsync(owner, customerId, "1100", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsync($"/api/jobs/{completed}/complete", null)).StatusCode);
+
+        using var finance = await LoginAsync(factory, "finans@demo.test");
+        Assert.Equal(HttpStatusCode.OK, (await finance.PostAsJsonAsync(
+            $"/api/jobs/{active}/lines/2026-11/collect",
+            new { collectedOn = "2026-12-19", note = "finans" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await finance.PostAsync($"/api/jobs/{active}/lines/2026-11/undo", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await finance.PostAsJsonAsync(
+            $"/api/jobs/{completed}/lines/2026-12/collect",
+            new { collectedOn = "", note = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await finance.PostAsync($"/api/jobs/{completed}/lines/2026-12/undo", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await finance.PostAsJsonAsync(
+            $"/api/jobs/{active}/lines/2026-11/collect",
+            new { collectedOn = "2026-12-19", note = "finans" })).StatusCode);
+
+        foreach (var email in new[] { "satis@demo.test", "izle@demo.test" })
+        {
+            using var client = await LoginAsync(factory, email);
+            await IdentityHttp.AssertProblemAsync(
+                await client.PostAsJsonAsync($"/api/jobs/{active}/lines/2026-11/collect", new { collectedOn = "", note = "" }),
+                HttpStatusCode.Forbidden,
+                "FORBIDDEN");
+            await IdentityHttp.AssertProblemAsync(
+                await client.PostAsync($"/api/jobs/{active}/lines/2026-11/undo", null),
+                HttpStatusCode.Forbidden,
+                "FORBIDDEN");
+            var line = (await CollectionLinesAsync(client, active))[0];
+            Assert.Equal("TAHSIL_EDILDI", line.Status);
+            Assert.Equal("2026-12-19", line.CollectedOn);
+            Assert.Equal("finans", line.Note);
+            Assert.False(line.Overdue);
+        }
+    }
+
+    [Fact]
+    public async Task OtherOrganization_CannotSeeCollection()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var owner = await RegisterAsync(factory, "ayse@demo.test");
+        using var other = await RegisterAsync(factory, "veli@diger.test");
+        var customerId = await CreateCustomerAsync(owner, "Ada Ltd");
+        var jobId = await CreateJobAsync(owner, customerId, "4321", OneShot("2026-12"));
+        Assert.Equal(HttpStatusCode.OK, (await owner.PostAsJsonAsync(
+            $"/api/jobs/{jobId}/lines/2026-12/collect",
+            new { collectedOn = "2026-12-19", note = "gizli" })).StatusCode);
+
+        await IdentityHttp.AssertProblemAsync(
+            await other.GetAsync($"/api/jobs/{jobId}/lines"),
+            HttpStatusCode.NotFound,
+            "NOT_FOUND");
+        await IdentityHttp.AssertProblemAsync(
+            await other.PostAsJsonAsync($"/api/jobs/{jobId}/lines/2026-12/collect", new { collectedOn = "", note = "" }),
+            HttpStatusCode.NotFound,
+            "NOT_FOUND");
+        await IdentityHttp.AssertProblemAsync(
+            await other.PostAsync($"/api/jobs/{jobId}/lines/2026-12/undo", null),
+            HttpStatusCode.NotFound,
+            "NOT_FOUND");
+        Assert.Equal("TAHSIL_EDILDI", (await CollectionLinesAsync(owner, jobId))[0].Status);
+        Assert.Equal("gizli", (await CollectionLinesAsync(owner, jobId))[0].Note);
+    }
+
+    [Fact]
+    public async Task Anonymous_CollectAndUndo_AreUnauthorized()
+    {
+        await using var factory = new QuoteApiFactory();
+        using var client = factory.CreateCookieClient();
+        await IdentityHttp.AssertProblemAsync(
+            await client.PostAsJsonAsync($"/api/jobs/{Guid.NewGuid()}/lines/2026-12/collect", new { collectedOn = "", note = "" }),
+            HttpStatusCode.Unauthorized,
+            "AUTH_FAILED");
+        await IdentityHttp.AssertProblemAsync(
+            await client.PostAsync($"/api/jobs/{Guid.NewGuid()}/lines/2026-12/undo", null),
+            HttpStatusCode.Unauthorized,
+            "AUTH_FAILED");
+    }
+
     private static object OneShot(string start) => new { template = "oneshot", startPeriod = start };
 
     private static object JobBody(
@@ -395,6 +625,28 @@ public class JobEndpointTests
             .ToArray();
     }
 
+    private static async Task<CollectionLineRow[]> CollectionLinesAsync(HttpClient client, Guid jobId)
+    {
+        var response = await client.GetAsync($"/api/jobs/{jobId}/lines");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
+            .EnumerateArray()
+            .Select(line => new CollectionLineRow(
+                line.GetProperty("period").GetString() ?? "",
+                line.GetProperty("amount").GetString() ?? "",
+                line.GetProperty("status").GetString() ?? "",
+                line.GetProperty("collectedOn").ValueKind == JsonValueKind.Null ? null : line.GetProperty("collectedOn").GetString(),
+                line.GetProperty("note").ValueKind == JsonValueKind.Null ? null : line.GetProperty("note").GetString(),
+                line.GetProperty("overdue").GetBoolean()))
+            .ToArray();
+    }
+
+    private static async Task AssertCollectRejected(HttpClient client, Guid jobId, string period, object body)
+    {
+        var response = await client.PostAsJsonAsync($"/api/jobs/{jobId}/lines/{period}/collect", body);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
     private static Guid SeedSentQuote(
         QuoteApiFactory factory,
         string email,
@@ -482,4 +734,11 @@ public class JobEndpointTests
 
     private sealed record QuoteRow(Guid Id, string Number);
     private sealed record LineRow(string Period, string Amount, string Status);
+    private sealed record CollectionLineRow(
+        string Period,
+        string Amount,
+        string Status,
+        string? CollectedOn,
+        string? Note,
+        bool Overdue);
 }

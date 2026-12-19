@@ -17,7 +17,13 @@ public sealed record JobView(
     string Amount,
     string Status);
 
-public sealed record RevenueLineView(string Period, string Amount, string Status);
+public sealed record RevenueLineView(
+    string Period,
+    string Amount,
+    string Status,
+    string? CollectedOn,
+    string? Note,
+    bool Overdue);
 
 public sealed record AllocationLineInput(string? Period, string? Amount);
 
@@ -42,12 +48,25 @@ public sealed class JobOutcome
     public static JobOutcome StatusOnly(int status) => new() { Status = status };
 }
 
+public sealed class LineOutcome
+{
+    public RevenueLineView? Line { get; private init; }
+    public JobFailure? Failure { get; private init; }
+    public int Status { get; private init; }
+
+    public static LineOutcome Ok(RevenueLineView line) => new() { Line = line, Status = 200 };
+    public static LineOutcome Fail(int status, string code, string title) =>
+        new() { Failure = new JobFailure(status, code, title), Status = status };
+    public static LineOutcome StatusOnly(int status) => new() { Status = status };
+}
+
 public sealed class JobService(AppDbContext db, CustomerService customers, TimeProvider clock)
 {
     public const string Active = "AKTİF";
     public const string Completed = "TAMAMLANDI";
     public const string Cancelled = "İPTAL";
     public const string Waiting = "BEKLIYOR";
+    public const string Collected = "TAHSIL_EDILDI";
     public const string OneShot = "oneshot";
     public const string Equal = "equal";
     public const string Monthly = "monthly";
@@ -72,10 +91,106 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
         }
 
         var lines = await db.RevenueLines.Where(line => line.JobId == id).ToListAsync(cancellationToken);
+        var today = Today();
         return lines
             .OrderBy(line => line.Period, StringComparer.Ordinal)
-            .Select(line => new RevenueLineView(line.Period, FormatAmount(line.Amount), line.Status))
+            .Select(line => ToLineView(line, today))
             .ToArray();
+    }
+
+    public async Task<LineOutcome> CollectAsync(
+        MemberRole role,
+        Guid jobId,
+        string period,
+        string? collectedOn,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        if (!CanCollect(role))
+        {
+            return LineOutcome.StatusOnly(403);
+        }
+
+        var job = await db.Jobs.SingleOrDefaultAsync(row => row.Id == jobId, cancellationToken);
+        if (job is null)
+        {
+            return LineOutcome.StatusOnly(404);
+        }
+
+        if (job.Status == Cancelled)
+        {
+            return LineOutcome.Fail(422, "JOB_CANCELLED", "İptal işte tahsil edilemez.");
+        }
+
+        if (job.Status is not (Active or Completed))
+        {
+            return LineOutcome.Fail(422, "JOB_NOT_COLLECTABLE", "Bu işte tahsil edilemez.");
+        }
+
+        if (!TryCollectedOn(collectedOn, out var day, out var dateFailure))
+        {
+            return dateFailure;
+        }
+
+        if (!TryNote(note, out var trimmedNote, out var noteFailure))
+        {
+            return noteFailure;
+        }
+
+        var line = await db.RevenueLines.SingleOrDefaultAsync(
+            row => row.JobId == jobId && row.Period == period,
+            cancellationToken);
+        if (line is null)
+        {
+            return LineOutcome.StatusOnly(404);
+        }
+
+        var updated = await MarkCollectedAsync(line, day, trimmedNote, cancellationToken);
+        if (!updated)
+        {
+            return LineOutcome.Fail(422, "LINE_NOT_WAITING", "Satır tahsil edilemez.");
+        }
+
+        return LineOutcome.Ok(ToLineView(line, Today()));
+    }
+
+    public async Task<LineOutcome> UndoCollectAsync(
+        MemberRole role,
+        Guid jobId,
+        string period,
+        CancellationToken cancellationToken)
+    {
+        if (!CanCollect(role))
+        {
+            return LineOutcome.StatusOnly(403);
+        }
+
+        var job = await db.Jobs.SingleOrDefaultAsync(row => row.Id == jobId, cancellationToken);
+        if (job is null)
+        {
+            return LineOutcome.StatusOnly(404);
+        }
+
+        if (job.Status == Cancelled)
+        {
+            return LineOutcome.Fail(422, "JOB_CANCELLED", "İptal işte tahsil geri alınamaz.");
+        }
+
+        var line = await db.RevenueLines.SingleOrDefaultAsync(
+            row => row.JobId == jobId && row.Period == period,
+            cancellationToken);
+        if (line is null)
+        {
+            return LineOutcome.StatusOnly(404);
+        }
+
+        var updated = await MarkWaitingAsync(line, cancellationToken);
+        if (!updated)
+        {
+            return LineOutcome.Fail(422, "LINE_NOT_COLLECTED", "Satır geri alınamaz.");
+        }
+
+        return LineOutcome.Ok(ToLineView(line, Today()));
     }
 
     public async Task<JobOutcome> CreateAsync(
@@ -518,7 +633,142 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
         }
     }
 
+    private async Task<bool> MarkCollectedAsync(
+        RevenueLine line,
+        DateOnly day,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await db.RevenueLines
+                .Where(row => row.Id == line.Id && row.Status == Waiting)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(row => row.Status, Collected)
+                        .SetProperty(row => row.CollectedOn, day)
+                        .SetProperty(row => row.Note, note),
+                    cancellationToken);
+            if (rows == 0)
+            {
+                return false;
+            }
+
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            if (line.Status != Waiting)
+            {
+                return false;
+            }
+
+            line.Status = Collected;
+            line.CollectedOn = day;
+            line.Note = note;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+    }
+
+    private async Task<bool> MarkWaitingAsync(RevenueLine line, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rows = await db.RevenueLines
+                .Where(row => row.Id == line.Id && row.Status == Collected)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(row => row.Status, Waiting)
+                        .SetProperty(row => row.CollectedOn, (DateOnly?)null)
+                        .SetProperty(row => row.Note, (string?)null),
+                    cancellationToken);
+            if (rows == 0)
+            {
+                return false;
+            }
+
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            if (line.Status != Collected)
+            {
+                return false;
+            }
+
+            line.Status = Waiting;
+            line.CollectedOn = null;
+            line.Note = null;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+    }
+
+    private bool TryCollectedOn(string? collectedOn, out DateOnly day, out LineOutcome failure)
+    {
+        var today = Today();
+        if (string.IsNullOrWhiteSpace(collectedOn))
+        {
+            day = today;
+            failure = LineOutcome.Ok(EmptyLine());
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(collectedOn.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day))
+        {
+            failure = LineOutcome.Fail(422, "DATE_INVALID", "Tahsil tarihi geçersiz.");
+            return false;
+        }
+
+        if (day > today)
+        {
+            failure = LineOutcome.Fail(422, "DATE_FUTURE", "Tahsil tarihi bugünden sonra olamaz.");
+            return false;
+        }
+
+        failure = LineOutcome.Ok(EmptyLine());
+        return true;
+    }
+
+    private static bool TryNote(string? note, out string? trimmed, out LineOutcome failure)
+    {
+        trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is { Length: > 200 })
+        {
+            failure = LineOutcome.Fail(422, "NOTE_INVALID", "Not en çok 200 karakter olabilir.");
+            return false;
+        }
+
+        failure = LineOutcome.Ok(EmptyLine());
+        return true;
+    }
+
+    private DateOnly Today() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, Istanbul()));
+
+    private RevenueLineView ToLineView(RevenueLine line, DateOnly today)
+    {
+        var month = today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var overdue = line.Status == Waiting && string.CompareOrdinal(line.Period, month) < 0;
+        return new RevenueLineView(
+            line.Period,
+            FormatAmount(line.Amount),
+            line.Status,
+            line.CollectedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            line.Note,
+            overdue);
+    }
+
+    private static RevenueLineView EmptyLine() => new("", "", "", null, null, false);
+
     private static bool CanWrite(MemberRole role) => role is MemberRole.Owner or MemberRole.Sales;
+
+    private static bool CanCollect(MemberRole role) => role is MemberRole.Owner or MemberRole.Finance;
 
     public static string FormatAmount(decimal amount) =>
         decimal.Truncate(amount).ToString(CultureInfo.InvariantCulture);
