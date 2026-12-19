@@ -1,6 +1,6 @@
 # Spec 0004 — Teklif hattı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done
@@ -42,31 +42,31 @@ Satış ve sahip, müşteriye verdikleri teklifi kurum içinde durumlu bir hat o
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Sahip, müşteriye taslak teklif açar; hat kimliği, başlığı, tutarı ve TASLAK durumunu gösterir.
-- [ ] AC-2 — Boş başlık, sınır dışı tutar, kuruş, geçmiş geçerlilik veya müşterisiz kayıt reddedilir; teklif oluşmaz; formda alert vardır. Hat tutarı bin ayracıyla gösterir.
-- [ ] AC-3 — Satış taslak açar ve gönderir. Finans ve görüntüleyici yazamaz; hattı okur; “Yeni teklif” görmez.
-- [ ] AC-4 — Başka kurumun kullanıcısı teklifin başlığını, tutarını ve sürümlerini göremez.
-- [ ] AC-5 — Giriş yapmamış kişi hattı ve oluşturmayı açamaz.
-- [ ] AC-6 — Gönderilen teklif GÖNDERİLDİ olur. Yeni sürüm REVİZYONDA yapar; eski sürüm durur; yeniden gönderim GÖNDERİLDİ olur.
-- [ ] AC-7 — Nedensiz kayıp reddedilir. Nedenli kayıp ve vazgeçme teklifi açık hattan çıkarır.
-- [ ] AC-8 — Müşteri yokken “Önce müşteri ekleyin.”, açık teklif yokken “Açık teklif yok.” durur; sahip “Yeni teklif” görür.
-- [ ] AC-9 — Hat yüklenirken loading, hata varken yığınsız alert vardır.
-- [ ] AC-10 — Form boşken Müşteri, Başlık, Tutar, Geçerlilik ve Kapsam notu etiketleri görünür; gönderilirken loading vardır.
-- [ ] AC-11 — Müşteri ekranında “Henüz müşteri yok.” ve “Yeni müşteri” durur; “teklif hattı” yazısı yoktur.
+- [x] AC-1 — Sahip, müşteriye taslak teklif açar; hat kimliği, başlığı, tutarı ve TASLAK durumunu gösterir.
+- [x] AC-2 — Boş başlık, sınır dışı tutar, kuruş, geçmiş geçerlilik veya müşterisiz kayıt reddedilir; teklif oluşmaz; formda alert vardır. Hat tutarı bin ayracıyla gösterir.
+- [x] AC-3 — Satış taslak açar ve gönderir. Finans ve görüntüleyici yazamaz; hattı okur; “Yeni teklif” görmez.
+- [x] AC-4 — Başka kurumun kullanıcısı teklifin başlığını, tutarını ve sürümlerini göremez.
+- [x] AC-5 — Giriş yapmamış kişi hattı ve oluşturmayı açamaz.
+- [x] AC-6 — Gönderilen teklif GÖNDERİLDİ olur. Yeni sürüm REVİZYONDA yapar; eski sürüm durur; yeniden gönderim GÖNDERİLDİ olur.
+- [x] AC-7 — Nedensiz kayıp reddedilir. Nedenli kayıp ve vazgeçme teklifi açık hattan çıkarır.
+- [x] AC-8 — Müşteri yokken “Önce müşteri ekleyin.”, açık teklif yokken “Açık teklif yok.” durur; sahip “Yeni teklif” görür.
+- [x] AC-9 — Hat yüklenirken loading, hata varken yığınsız alert vardır.
+- [x] AC-10 — Form boşken Müşteri, Başlık, Tutar, Geçerlilik ve Kapsam notu etiketleri görünür; gönderilirken loading vardır.
+- [x] AC-11 — Müşteri ekranında “Henüz müşteri yok.” ve “Yeni müşteri” durur; “teklif hattı” yazısı yoktur.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 2 |
+| Fix rounds | 3 |
+| Review findings: real / noise / deferred | 12 / 2 / 2 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
