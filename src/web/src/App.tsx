@@ -539,7 +539,11 @@ export default function App({
             if (typeof result === 'string') {
               return result
             }
+            const token = ++lineRequest.current
             const listed = await fetchJobLines(jobId)
+            if (token !== lineRequest.current) {
+              return null
+            }
             if (typeof listed !== 'string') {
               setLines(listed)
               setLineState('ready')
@@ -551,7 +555,11 @@ export default function App({
             if (typeof result === 'string') {
               return result
             }
+            const token = ++lineRequest.current
             const listed = await fetchJobLines(jobId)
+            if (token !== lineRequest.current) {
+              return null
+            }
             if (typeof listed !== 'string') {
               setLines(listed)
               setLineState('ready')
