@@ -58,6 +58,8 @@ public class QuoteEndpointTests
         await AssertRejectedAsync(client, Draft(customerId, "Cephe", "10,5"), "AMOUNT_INVALID");
         await AssertRejectedAsync(client, Draft(customerId, "Cephe", "1000000000"), "AMOUNT_INVALID");
         await AssertRejectedAsync(client, Draft(customerId, "Cephe", "1000", Yesterday), "VALIDITY_PAST");
+        await AssertRejectedAsync(client, Draft(customerId, "Cephe", "1000", ""), "VALIDITY_REQUIRED");
+        await AssertRejectedAsync(client, Draft(customerId, "Cephe", "1000", "19.12.2026"), "VALIDITY_REQUIRED");
         await AssertRejectedAsync(client, Draft(customerId, "Cephe", "1000", Today, new string('n', 501)), "SCOPE_INVALID");
         await AssertRejectedAsync(client, Draft(null, "Cephe", "1000"), "CUSTOMER_REQUIRED");
         await AssertRejectedAsync(client, Draft(foreignId, "Cephe", "1000"), "CUSTOMER_REQUIRED");

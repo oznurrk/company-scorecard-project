@@ -59,9 +59,6 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
             .ToArray();
     }
 
-    public async Task<bool> HasCustomersAsync(CancellationToken cancellationToken) =>
-        await db.Customers.AnyAsync(cancellationToken);
-
     public async Task<QuoteOutcome> CreateAsync(
         MemberRole role,
         Guid organizationId,
@@ -422,8 +419,14 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
             return false;
         }
 
-        if (!DateOnly.TryParseExact(validUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            || date < Today())
+        if (!DateOnly.TryParseExact(validUntil, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            draft = default;
+            failure = QuoteOutcome.Fail(422, "VALIDITY_REQUIRED", "Geçerlilik gerekli.");
+            return false;
+        }
+
+        if (date < Today())
         {
             draft = default;
             failure = QuoteOutcome.Fail(422, "VALIDITY_PAST", "Geçerlilik bugünden önce olamaz.");
