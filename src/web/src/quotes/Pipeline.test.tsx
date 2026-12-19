@@ -267,4 +267,78 @@ describe('Pipeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cati' }))
     expect(screen.queryByText(/R0 · 1\.000/)).not.toBeInTheDocument()
   })
+
+  it('wins a sent quote from the start period and allocation form', async () => {
+    const sent = { ...draft, status: 'GÖNDERİLDİ' }
+    const { rerender } = render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[sent]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onWin={async () => null}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    expect(screen.getByLabelText('Başlangıç dönemi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Dağıtım')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Başlangıç dönemi'), { target: { value: '2026-12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+
+    rerender(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Cephe' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+  })
+
+  it('shows an alert when winning is rejected', async () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onWin={async () => 'Yalnız gönderilmiş teklif kazanılır.'}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yalnız gönderilmiş teklif kazanılır.')
+  })
+
+  it('hides the win action from finance and viewer', () => {
+    const sent = { ...draft, status: 'GÖNDERİLDİ' }
+    const { rerender } = render(
+      <Pipeline
+        me={me('Finance')}
+        customers={[customer]}
+        quotes={[sent]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Kazan' })).not.toBeInTheDocument()
+
+    rerender(
+      <Pipeline
+        me={me('Viewer')}
+        customers={[customer]}
+        quotes={[sent]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Kazan' })).not.toBeInTheDocument()
+  })
 })

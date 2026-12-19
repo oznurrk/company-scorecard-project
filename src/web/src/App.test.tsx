@@ -192,4 +192,23 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Önce müşteri ekleyin.' })).toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
   })
+
+  it('keeps customer and pipeline empty sentences and opens jobs from İşler', async () => {
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
+        loadQuotes={async () => []}
+        loadJobs={async () => []}
+      />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ada Ltd' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifler' }))
+    expect(await screen.findByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'İşler' }))
+    expect(await screen.findByRole('heading', { name: 'Henüz iş yok.' })).toBeInTheDocument()
+  })
 })
