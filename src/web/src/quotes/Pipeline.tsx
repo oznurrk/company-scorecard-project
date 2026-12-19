@@ -17,6 +17,7 @@ type PipelineProps = {
   revisions?: QuoteRevision[]
   revisionState?: 'idle' | 'loading' | 'ready' | 'error'
   revisionError?: string | null
+  revisionQuoteId?: string | null
   onOpenCustomers: () => void
   onLogout: () => void
   onCreate?: (draft: QuoteDraft) => Promise<string | null>
@@ -37,6 +38,7 @@ export function Pipeline({
   revisions = [],
   revisionState = 'idle',
   revisionError,
+  revisionQuoteId = null,
   onOpenCustomers,
   onLogout,
   onCreate,
@@ -152,17 +154,21 @@ export function Pipeline({
                 ))}
               </ul>
             )}
-            {selected && revisionState === 'loading' && (
+            {selected && revisionQuoteId === selected.id && revisionState === 'loading' && (
               <p className="status" role="status">
                 Yükleniyor…
               </p>
             )}
-            {selected && revisionState === 'error' && (
+            {selected && revisionQuoteId === selected.id && revisionState === 'error' && (
               <p className="error" role="alert">
                 {revisionError}
               </p>
             )}
-            {selected && revisionState !== 'loading' && revisionState !== 'error' && revisions.length > 0 && (
+            {selected &&
+              revisionQuoteId === selected.id &&
+              revisionState !== 'loading' &&
+              revisionState !== 'error' &&
+              revisions.length > 0 && (
               <ol className="revision-list">
                 {revisions.map((revision) => (
                   <li key={revision.version}>

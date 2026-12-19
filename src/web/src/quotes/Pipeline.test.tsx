@@ -141,6 +141,7 @@ describe('Pipeline', () => {
           { version: 1, amount: '1800', scopeNote: 'ek', current: true },
         ]}
         revisionState="ready"
+        revisionQuoteId="q1"
         onOpenCustomers={() => undefined}
         onLogout={() => undefined}
       />,
@@ -183,6 +184,7 @@ describe('Pipeline', () => {
         customers={[customer]}
         quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
         revisionState="loading"
+        revisionQuoteId="q1"
         onOpenCustomers={() => undefined}
         onLogout={() => undefined}
       />,
@@ -196,6 +198,7 @@ describe('Pipeline', () => {
         customers={[customer]}
         quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
         revisionState="error"
+        revisionQuoteId="q1"
         revisionError="Teklif listesi alınamadı."
         onOpenCustomers={() => undefined}
         onLogout={() => undefined}
@@ -204,5 +207,26 @@ describe('Pipeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cephe' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Teklif listesi alınamadı.')
     expect(screen.queryByText(/at \w+/)).not.toBeInTheDocument()
+  })
+
+  it('hides revisions that belong to another quote', () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[
+          { ...draft, status: 'GÖNDERİLDİ' },
+          { ...draft, id: 'q2', number: 'TKF-2026-002', title: 'Cati', status: 'GÖNDERİLDİ' },
+        ]}
+        revisions={[{ version: 0, amount: '1000', scopeNote: '', current: true }]}
+        revisionState="ready"
+        revisionQuoteId="q1"
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cati' }))
+    expect(screen.queryByText(/R0 · 1\.000/)).not.toBeInTheDocument()
   })
 })

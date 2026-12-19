@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createCustomer, fetchCustomers, updateCustomer, type Customer, type CustomerDraft } from './api/customers'
 import { fetchHealth } from './api/health'
 import {
@@ -73,6 +73,8 @@ export default function App({
   const [revisions, setRevisions] = useState<QuoteRevision[]>([])
   const [revisionState, setRevisionState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [revisionError, setRevisionError] = useState<string | null>(null)
+  const [revisionQuoteId, setRevisionQuoteId] = useState<string | null>(null)
+  const revisionRequest = useRef(0)
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -294,6 +296,7 @@ export default function App({
           revisions={revisions}
           revisionState={revisionState}
           revisionError={revisionError}
+          revisionQuoteId={revisionQuoteId}
           onOpenCustomers={() => setPhase('customers')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
@@ -370,10 +373,15 @@ export default function App({
             return null
           }}
           onOpenRevisions={async (id) => {
+            const token = ++revisionRequest.current
+            setRevisionQuoteId(id)
             setRevisionState('loading')
             setRevisionError(null)
             setRevisions([])
             const listed = await fetchRevisions(id)
+            if (token !== revisionRequest.current) {
+              return
+            }
             if (typeof listed === 'string') {
               setRevisionState('error')
               setRevisionError(listed)
