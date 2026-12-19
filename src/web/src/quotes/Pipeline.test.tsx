@@ -18,7 +18,7 @@ const draft: Quote = {
   status: 'TASLAK',
   ownerName: 'Ayşe',
   ageDays: 0,
-  validUntil: '2026-12-19',
+  validUntil: '2099-01-01',
   scopeNote: '',
 }
 
