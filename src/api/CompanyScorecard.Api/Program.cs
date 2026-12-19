@@ -5,6 +5,7 @@ using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
 using CompanyScorecard.Api.Modules.Customers;
 using CompanyScorecard.Api.Modules.Identity;
+using CompanyScorecard.Api.Modules.Jobs;
 using CompanyScorecard.Api.Modules.Quotes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,6 +35,7 @@ builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<OrganizationService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
