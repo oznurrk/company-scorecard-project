@@ -10,10 +10,21 @@ import {
   sendQuote,
   updateQuote,
   withdrawQuote,
+  winQuote,
   type Quote,
   type QuoteDraft,
   type QuoteRevision,
 } from './api/quotes'
+import {
+  cancelJob,
+  completeJob,
+  createJob,
+  fetchJobLines,
+  fetchJobs,
+  type Job,
+  type JobDraft,
+  type RevenueLine,
+} from './api/jobs'
 import {
   fetchSession,
   login,
@@ -25,6 +36,7 @@ import {
 } from './api/session'
 import { AuthForm } from './auth/AuthForm'
 import { EmptyCustomers } from './customers/EmptyCustomers'
+import { Jobs } from './jobs/Jobs'
 import { Pipeline } from './quotes/Pipeline'
 import './styles.css'
 
@@ -32,7 +44,7 @@ export const EMPTY_STATE_TEXT =
   'Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.'
 
 type ScreenState = 'loading' | 'empty' | 'error'
-type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'session-error'
+type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'jobs' | 'session-error'
 
 type AppProps = {
   loadHealth?: typeof fetchHealth
@@ -45,6 +57,7 @@ type AppProps = {
   writeCustomer?: (draft: CustomerDraft, id?: string) => Promise<Customer | string>
   loadQuotes?: () => Promise<Quote[] | string>
   writeQuote?: (draft: QuoteDraft) => Promise<Quote | string>
+  loadJobs?: () => Promise<Job[] | string>
 }
 
 export default function App({
@@ -58,6 +71,7 @@ export default function App({
   writeCustomer,
   loadQuotes,
   writeQuote,
+  loadJobs,
 }: AppProps) {
   const [phase, setPhase] = useState<Phase>('session-loading')
   const [me, setMe] = useState<Me | null>(null)
@@ -75,6 +89,14 @@ export default function App({
   const [revisionError, setRevisionError] = useState<string | null>(null)
   const [revisionQuoteId, setRevisionQuoteId] = useState<string | null>(null)
   const revisionRequest = useRef(0)
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [jobState, setJobState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [jobError, setJobError] = useState<string | null>(null)
+  const [lines, setLines] = useState<RevenueLine[]>([])
+  const [lineState, setLineState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [lineError, setLineError] = useState<string | null>(null)
+  const [lineJobId, setLineJobId] = useState<string | null>(null)
+  const lineRequest = useRef(0)
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -190,9 +212,40 @@ export default function App({
     }
   }, [phase, loadQuotes, loadCustomers])
 
+  useEffect(() => {
+    if (phase !== 'jobs') {
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      setJobState('loading')
+      const listedCustomers = await (loadCustomers ?? fetchCustomers)()
+      const result = await (loadJobs ?? fetchJobs)()
+      if (cancelled) {
+        return
+      }
+      if (typeof listedCustomers !== 'string') {
+        setCustomers(listedCustomers)
+      }
+      if (typeof result === 'string') {
+        setJobState('error')
+        setJobError(result)
+        return
+      }
+      setJobs(result)
+      setJobError(null)
+      setJobState('ready')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [phase, loadJobs, loadCustomers])
+
   return (
-    <main className={phase === 'customers' || phase === 'quotes' ? 'shell shell-app' : 'shell'}>
-      {phase !== 'customers' && phase !== 'quotes' && <h1 className="brand">Şirket Karnesi</h1>}
+    <main className={phase === 'customers' || phase === 'quotes' || phase === 'jobs' ? 'shell shell-app' : 'shell'}>
+      {phase !== 'customers' && phase !== 'quotes' && phase !== 'jobs' && <h1 className="brand">Şirket Karnesi</h1>}
 
       {phase === 'session-loading' && (
         <p className="status" role="status" aria-live="polite">
@@ -283,6 +336,7 @@ export default function App({
             return message
           }}
           onOpenQuotes={() => setPhase('quotes')}
+          onOpenJobs={() => setPhase('jobs')}
         />
       )}
 
@@ -298,6 +352,7 @@ export default function App({
           revisionError={revisionError}
           revisionQuoteId={revisionQuoteId}
           onOpenCustomers={() => setPhase('customers')}
+          onOpenJobs={() => setPhase('jobs')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -372,6 +427,17 @@ export default function App({
             }
             return null
           }}
+          onWin={async (id, allocation) => {
+            const result = await winQuote(id, allocation)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
           onOpenRevisions={async (id) => {
             const token = ++revisionRequest.current
             setRevisionQuoteId(id)
@@ -389,6 +455,81 @@ export default function App({
             }
             setRevisions(listed)
             setRevisionState('ready')
+          }}
+        />
+      )}
+
+      {phase === 'jobs' && me && (
+        <Jobs
+          me={me}
+          state={jobState}
+          errorMessage={jobError}
+          customers={customers}
+          jobs={jobs}
+          lines={lines}
+          lineState={lineState}
+          lineError={lineError}
+          lineJobId={lineJobId}
+          onOpenCustomers={() => setPhase('customers')}
+          onOpenQuotes={() => setPhase('quotes')}
+          onLogout={() => {
+            void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
+              setMe(null)
+              setPhase('shell')
+            })
+          }}
+          onCreate={async (draft: JobDraft) => {
+            const result = await createJob(draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadJobs ?? fetchJobs)()
+            if (typeof listed === 'string') {
+              setJobs((current) => [...current, result])
+            } else {
+              setJobs(listed)
+            }
+            return null
+          }}
+          onComplete={async (id) => {
+            const result = await completeJob(id)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadJobs ?? fetchJobs)()
+            if (typeof listed !== 'string') {
+              setJobs(listed)
+            }
+            return null
+          }}
+          onCancel={async (id) => {
+            const result = await cancelJob(id)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadJobs ?? fetchJobs)()
+            if (typeof listed !== 'string') {
+              setJobs(listed)
+            }
+            return null
+          }}
+          onOpenLines={async (id) => {
+            const token = ++lineRequest.current
+            setLineJobId(id)
+            setLineState('loading')
+            setLineError(null)
+            setLines([])
+            const listed = await fetchJobLines(id)
+            if (token !== lineRequest.current) {
+              return
+            }
+            if (typeof listed === 'string') {
+              setLineState('error')
+              setLineError(listed)
+              return
+            }
+            setLines(listed)
+            setLineState('ready')
           }}
         />
       )}

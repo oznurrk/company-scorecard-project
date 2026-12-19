@@ -6,6 +6,8 @@ import {
   type QuoteDraft,
   type QuoteRevision,
 } from '../api/quotes'
+import { allocationFrom, type AllocationDraft } from '../api/jobs'
+import { AllocationFields } from '../jobs/Jobs'
 import type { Me } from '../api/session'
 
 type PipelineProps = {
@@ -19,6 +21,7 @@ type PipelineProps = {
   revisionError?: string | null
   revisionQuoteId?: string | null
   onOpenCustomers: () => void
+  onOpenJobs?: () => void
   onLogout: () => void
   onCreate?: (draft: QuoteDraft) => Promise<string | null>
   onUpdate?: (id: string, draft: QuoteDraft) => Promise<string | null>
@@ -26,6 +29,7 @@ type PipelineProps = {
   onRevise?: (id: string, amount: string, scopeNote: string) => Promise<string | null>
   onLose?: (id: string, reason: string) => Promise<string | null>
   onWithdraw?: (id: string) => Promise<string | null>
+  onWin?: (id: string, allocation: AllocationDraft) => Promise<string | null>
   onOpenRevisions?: (id: string) => Promise<void>
 }
 
@@ -40,6 +44,7 @@ export function Pipeline({
   revisionError,
   revisionQuoteId = null,
   onOpenCustomers,
+  onOpenJobs,
   onLogout,
   onCreate,
   onUpdate,
@@ -47,10 +52,12 @@ export function Pipeline({
   onRevise,
   onLose,
   onWithdraw,
+  onWin,
   onOpenRevisions,
 }: PipelineProps) {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Quote | null>(null)
+  const [winningId, setWinningId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const canWrite = me.role === 'Owner' || me.role === 'Sales'
@@ -70,6 +77,9 @@ export function Pipeline({
           Müşteriler
         </button>
         <p className="nav-current">Teklifler</p>
+        <button type="button" className="link" onClick={() => onOpenJobs?.()}>
+          İşler
+        </button>
       </aside>
       <div className="customers-main">
         <header className="topbar">
@@ -137,10 +147,26 @@ export function Pipeline({
                       </button>
                     )}
                     {canWrite && quote.status === 'GÖNDERİLDİ' && (
-                      <RevisionForm
-                        onSubmit={async (amount, scopeNote) =>
-                          run(() => (onRevise ?? (async () => null))(quote.id, amount, scopeNote))
-                        }
+                      <>
+                        <button type="button" onClick={() => setWinningId(quote.id)}>
+                          Kazan
+                        </button>
+                        <RevisionForm
+                          onSubmit={async (amount, scopeNote) =>
+                            run(() => (onRevise ?? (async () => null))(quote.id, amount, scopeNote))
+                          }
+                        />
+                      </>
+                    )}
+                    {canWrite && winningId === quote.id && quote.status === 'GÖNDERİLDİ' && (
+                      <WinForm
+                        onSubmit={async (allocation) => {
+                          const message = await run(() => (onWin ?? (async () => null))(quote.id, allocation))
+                          if (!message) {
+                            setWinningId(null)
+                          }
+                          return message
+                        }}
                       />
                     )}
                     {canWrite && (quote.status === 'GÖNDERİLDİ' || quote.status === 'REVİZYONDA') && (
@@ -380,6 +406,44 @@ function RevisionForm({
         <input value={scopeNote} onChange={(event) => setScopeNote(event.target.value)} />
       </label>
       <button type="submit">Sürüm ekle</button>
+    </form>
+  )
+}
+
+function WinForm({ onSubmit }: { onSubmit: (allocation: AllocationDraft) => Promise<string | null> }) {
+  const [startPeriod, setStartPeriod] = useState('')
+  const [template, setTemplate] = useState('oneshot')
+  const [installmentCount, setInstallmentCount] = useState('3')
+  const [endPeriod, setEndPeriod] = useState('')
+  const [manualLines, setManualLines] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <form
+      className="card-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onSubmit(allocationFrom(template, startPeriod, installmentCount, endPeriod, manualLines)).then(setError)
+      }}
+    >
+      <AllocationFields
+        startPeriod={startPeriod}
+        template={template}
+        installmentCount={installmentCount}
+        endPeriod={endPeriod}
+        manualLines={manualLines}
+        onStartPeriod={setStartPeriod}
+        onTemplate={setTemplate}
+        onInstallmentCount={setInstallmentCount}
+        onEndPeriod={setEndPeriod}
+        onManualLines={setManualLines}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit">Kazanmayı kaydet</button>
     </form>
   )
 }

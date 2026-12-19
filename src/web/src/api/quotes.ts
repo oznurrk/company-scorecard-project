@@ -118,6 +118,20 @@ export function withdrawQuote(id: string, fetchImpl: typeof fetch = fetch) {
   return writeQuote(`/api/quotes/${id}/withdraw`, 'POST', undefined, fetchImpl)
 }
 
+export function winQuote(
+  id: string,
+  allocation: {
+    template: string
+    startPeriod: string
+    installmentCount?: number
+    endPeriod?: string
+    lines?: { period: string; amount: string }[]
+  },
+  fetchImpl: typeof fetch = fetch,
+) {
+  return writeQuote(`/api/quotes/${id}/win`, 'POST', allocation, fetchImpl)
+}
+
 export function formatAmount(amount: string): string {
   const digits = amount.replace(/\D/g, '')
   if (digits.length === 0) {

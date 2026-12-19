@@ -64,6 +64,7 @@ describe('App shell', () => {
         loadSession={async () => (signedIn ? { state: 'ready', me: owner } : { state: 'anonymous' })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -90,6 +91,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -109,6 +111,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         writeCustomer={async (draft) => {
           const saved = {
             id: '1',
@@ -144,6 +147,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         writeCustomer={async (draft, id) => {
           const saved = {
             id: id ?? '1',
@@ -175,6 +179,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
       />,
     )
 
