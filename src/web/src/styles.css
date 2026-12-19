@@ -191,3 +191,23 @@ button.link {
   flex-direction: column;
   gap: 0.35rem;
 }
+
+.sidebar .link,
+.sidebar .nav-current {
+  display: block;
+  margin: 0.5rem 0 0;
+  text-align: left;
+}
+
+.revision-list {
+  margin: 1rem 0;
+  padding-left: 1.2rem;
+}
+
+select {
+  font: inherit;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #d5deea;
+  border-radius: 0.4rem;
+  background: #fff;
+}

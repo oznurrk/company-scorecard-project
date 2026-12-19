@@ -1,0 +1,308 @@
+import { useState, type FormEvent } from 'react'
+import type { Customer } from '../api/customers'
+import {
+  formatAmount,
+  type Quote,
+  type QuoteDraft,
+  type QuoteRevision,
+} from '../api/quotes'
+import type { Me } from '../api/session'
+
+type PipelineProps = {
+  me: Me
+  state?: 'loading' | 'ready' | 'error'
+  errorMessage?: string | null
+  customers?: Customer[]
+  quotes?: Quote[]
+  revisions?: QuoteRevision[]
+  onOpenCustomers: () => void
+  onLogout: () => void
+  onCreate?: (draft: QuoteDraft) => Promise<string | null>
+  onSend?: (id: string) => Promise<string | null>
+  onRevise?: (id: string, amount: string, scopeNote: string) => Promise<string | null>
+  onLose?: (id: string, reason: string) => Promise<string | null>
+  onWithdraw?: (id: string) => Promise<string | null>
+  onOpenRevisions?: (id: string) => Promise<void>
+}
+
+export function Pipeline({
+  me,
+  state = 'ready',
+  errorMessage,
+  customers = [],
+  quotes = [],
+  revisions = [],
+  onOpenCustomers,
+  onLogout,
+  onCreate,
+  onSend,
+  onRevise,
+  onLose,
+  onWithdraw,
+  onOpenRevisions,
+}: PipelineProps) {
+  const [creating, setCreating] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const canWrite = me.role === 'Owner' || me.role === 'Sales'
+  const selected = quotes.find((quote) => quote.id === selectedId) ?? null
+
+  async function run(action: () => Promise<string | null>) {
+    const message = await action()
+    setActionError(message)
+    return message
+  }
+
+  return (
+    <section className="customers">
+      <aside className="sidebar">
+        <p className="brand-mark">Şirket Karnesi</p>
+        <button type="button" className="link" onClick={onOpenCustomers}>
+          Müşteriler
+        </button>
+        <p className="nav-current">Teklifler</p>
+      </aside>
+      <div className="customers-main">
+        <header className="topbar">
+          <p className="person">{me.name}</p>
+          <button type="button" onClick={onLogout}>
+            Çıkış
+          </button>
+        </header>
+
+        {state === 'loading' && (
+          <p className="status" role="status">
+            Yükleniyor…
+          </p>
+        )}
+
+        {state === 'error' && (
+          <p className="error" role="alert">
+            {errorMessage}
+          </p>
+        )}
+
+        {state === 'ready' && (
+          <>
+            {customers.length === 0 && <h2>Önce müşteri ekleyin.</h2>}
+            {customers.length > 0 && quotes.length === 0 && <h2>Açık teklif yok.</h2>}
+            {quotes.length > 0 && (
+              <ul className="customer-list">
+                {quotes.map((quote) => (
+                  <li key={quote.id}>
+                    <h3>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setSelectedId(quote.id)
+                          void onOpenRevisions?.(quote.id)
+                        }}
+                      >
+                        {quote.title}
+                      </button>
+                    </h3>
+                    <p>
+                      {quote.number} · {quote.customerName} · {formatAmount(quote.amount)} · {quote.status} ·{' '}
+                      {quote.ownerName} · {quote.ageDays} gün
+                    </p>
+                    {canWrite && quote.status === 'TASLAK' && (
+                      <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
+                        Gönder
+                      </button>
+                    )}
+                    {canWrite && quote.status === 'REVİZYONDA' && (
+                      <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
+                        Yeniden gönder
+                      </button>
+                    )}
+                    {canWrite && quote.status === 'GÖNDERİLDİ' && (
+                      <RevisionForm
+                        onSubmit={async (amount, scopeNote) =>
+                          run(() => (onRevise ?? (async () => null))(quote.id, amount, scopeNote))
+                        }
+                      />
+                    )}
+                    {canWrite && (quote.status === 'GÖNDERİLDİ' || quote.status === 'REVİZYONDA') && (
+                      <LoseForm
+                        onSubmit={async (reason) => run(() => (onLose ?? (async () => null))(quote.id, reason))}
+                      />
+                    )}
+                    {canWrite && (
+                      <button
+                        type="button"
+                        onClick={() => void run(() => (onWithdraw ?? (async () => null))(quote.id))}
+                      >
+                        Vazgeç
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {selected && revisions.length > 0 && (
+              <ol className="revision-list">
+                {revisions.map((revision) => (
+                  <li key={revision.version}>
+                    R{revision.version} · {formatAmount(revision.amount)}
+                    {revision.scopeNote ? ` · ${revision.scopeNote}` : ''}
+                    {revision.current ? ' · geçerli' : ''}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {canWrite && customers.length > 0 && (
+              <button type="button" onClick={() => setCreating(true)}>
+                Yeni teklif
+              </button>
+            )}
+            {creating && (
+              <QuoteForm
+                customers={customers}
+                onSubmit={async (draft) => {
+                  const message = await (onCreate ?? (async () => null))(draft)
+                  if (!message) {
+                    setCreating(false)
+                  }
+                  return message
+                }}
+              />
+            )}
+            {actionError && (
+              <p className="error" role="alert">
+                {actionError}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+type QuoteFormProps = {
+  customers: Customer[]
+  onSubmit: (draft: QuoteDraft) => Promise<string | null>
+}
+
+export function QuoteForm({ customers, onSubmit }: QuoteFormProps) {
+  const [customerId, setCustomerId] = useState(customers[0]?.id ?? '')
+  const [title, setTitle] = useState('')
+  const [amount, setAmount] = useState('')
+  const [validUntil, setValidUntil] = useState('')
+  const [scopeNote, setScopeNote] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (title.trim().length === 0) {
+      setError('Başlık gerekli.')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    const message = await onSubmit({ customerId, title, amount, validUntil, scopeNote })
+    setSubmitting(false)
+    if (message) {
+      setError(message)
+    }
+  }
+
+  return (
+    <form className="card-form" onSubmit={save}>
+      <label>
+        Müşteri
+        <select value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+          {customers.map((customer) => (
+            <option key={customer.id} value={customer.id}>
+              {customer.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Başlık
+        <input value={title} onChange={(event) => setTitle(event.target.value)} />
+      </label>
+      <label>
+        Tutar
+        <input value={amount} onChange={(event) => setAmount(event.target.value)} />
+      </label>
+      <label>
+        Geçerlilik
+        <input type="date" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} />
+      </label>
+      <label>
+        Kapsam notu
+        <input value={scopeNote} onChange={(event) => setScopeNote(event.target.value)} />
+      </label>
+      {submitting ? (
+        <p className="status" role="status">
+          Gönderiliyor…
+        </p>
+      ) : (
+        <button type="submit">Teklifi kaydet</button>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+function RevisionForm({
+  onSubmit,
+}: {
+  onSubmit: (amount: string, scopeNote: string) => Promise<string | null>
+}) {
+  const [amount, setAmount] = useState('')
+  const [scopeNote, setScopeNote] = useState('')
+
+  return (
+    <form
+      className="card-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onSubmit(amount, scopeNote)
+      }}
+    >
+      <label>
+        Yeni tutar
+        <input value={amount} onChange={(event) => setAmount(event.target.value)} />
+      </label>
+      <label>
+        Yeni kapsam notu
+        <input value={scopeNote} onChange={(event) => setScopeNote(event.target.value)} />
+      </label>
+      <button type="submit">Sürüm ekle</button>
+    </form>
+  )
+}
+
+function LoseForm({ onSubmit }: { onSubmit: (reason: string) => Promise<string | null> }) {
+  const [reason, setReason] = useState('fiyat')
+
+  return (
+    <form
+      className="card-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onSubmit(reason)
+      }}
+    >
+      <label>
+        Kayıp nedeni
+        <select value={reason} onChange={(event) => setReason(event.target.value)}>
+          <option value="fiyat">fiyat</option>
+          <option value="rakip">rakip</option>
+          <option value="zamanlama">zamanlama</option>
+          <option value="diğer">diğer</option>
+        </select>
+      </label>
+      <button type="submit">Kaybet</button>
+    </form>
+  )
+}
