@@ -1,6 +1,6 @@
 # Spec 0006 — Tahsilat
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done
@@ -36,30 +36,30 @@ Sahip ve finans, gelir planındaki bekleyen satırı tahsil edildi işaretlemek 
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Sahip, AKTİF işin BEKLIYOR satırını tahsil eder; satır TAHSIL_EDILDI olur, tutar değişmez, tarih ve varsa not planda görünür. Boş tarih Europe/Istanbul bugününü yazar. Geçmiş tarih kabul edilir. TAMAMLANDI işte de tahsil edilir. Form tutar alanı taşımaz.
-- [ ] AC-2 — Gelecek tarih, geçersiz takvim günü, 201 karakter not, İPTAL iş veya ikinci tahsil reddedilir; satır değişmez; formda alert vardır. 200 karakter not kabul edilir. Yalnız boşluk not yok sayılır.
-- [ ] AC-3 — Sahip TAHSIL_EDILDI satırı geri alır; satır BEKLIYOR olur, tarih ve not silinir. BEKLIYOR satırın geri alınması ve İPTAL işte geri alma reddedilir. TAMAMLANDI işte geri alma kabul edilir.
-- [ ] AC-4 — Saat 2026-12-19 iken 2026-11 BEKLIYOR satır GECİKTİ gösterir ve BEKLIYOR kalır. 2026-12 BEKLIYOR satır ve TAHSIL_EDILDI satır GECİKTİ göstermez.
-- [ ] AC-5 — Finans AKTİF ve TAMAMLANDI işte tahsil eder ve geri alır. Satış ve görüntüleyici yazamaz; planı, tarihi, notu ve GECİKTİ yazısını okur; “Tahsil et” ve “Geri al” görmez.
-- [ ] AC-6 — Başka kurumun kullanıcısı satırın tutarını, tahsil tarihini ve notunu göremez.
-- [ ] AC-7 — Giriş yapmamış kişi tahsil etmeyi ve geri almayı açamaz.
-- [ ] AC-8 — Plan yüklenirken loading, hata varken yığınsız alert vardır.
-- [ ] AC-9 — Tahsil formu boşken Tarih ve Not etiketleri görünür; gönderilirken loading vardır.
-- [ ] AC-10 — “Henüz iş yok.”, “Henüz müşteri yok.” ve “Açık teklif yok.” durur; “İşler” iş listesine geçer.
+- [x] AC-1 — Sahip, AKTİF işin BEKLIYOR satırını tahsil eder; satır TAHSIL_EDILDI olur, tutar değişmez, tarih ve varsa not planda görünür. Boş tarih Europe/Istanbul bugününü yazar. Geçmiş tarih kabul edilir. TAMAMLANDI işte de tahsil edilir. Form tutar alanı taşımaz.
+- [x] AC-2 — Gelecek tarih, geçersiz takvim günü, 201 karakter not, İPTAL iş veya ikinci tahsil reddedilir; satır değişmez; formda alert vardır. 200 karakter not kabul edilir. Yalnız boşluk not yok sayılır.
+- [x] AC-3 — Sahip TAHSIL_EDILDI satırı geri alır; satır BEKLIYOR olur, tarih ve not silinir. BEKLIYOR satırın geri alınması ve İPTAL işte geri alma reddedilir. TAMAMLANDI işte geri alma kabul edilir.
+- [x] AC-4 — Saat 2026-12-19 iken 2026-11 BEKLIYOR satır GECİKTİ gösterir ve BEKLIYOR kalır. 2026-12 BEKLIYOR satır ve TAHSIL_EDILDI satır GECİKTİ göstermez.
+- [x] AC-5 — Finans AKTİF ve TAMAMLANDI işte tahsil eder ve geri alır. Satış ve görüntüleyici yazamaz; planı, tarihi, notu ve GECİKTİ yazısını okur; “Tahsil et” ve “Geri al” görmez.
+- [x] AC-6 — Başka kurumun kullanıcısı satırın tutarını, tahsil tarihini ve notunu göremez.
+- [x] AC-7 — Giriş yapmamış kişi tahsil etmeyi ve geri almayı açamaz.
+- [x] AC-8 — Plan yüklenirken loading, hata varken yığınsız alert vardır.
+- [x] AC-9 — Tahsil formu boşken Tarih ve Not etiketleri görünür; gönderilirken loading vardır.
+- [x] AC-10 — “Henüz iş yok.”, “Henüz müşteri yok.” ve “Açık teklif yok.” durur; “İşler” iş listesine geçer.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 2 |
+| Review findings: real / noise / deferred | 6 / 1 / 1 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
