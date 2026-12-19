@@ -88,6 +88,23 @@ describe('Pipeline', () => {
     expect(screen.getByLabelText('Tutar')).toHaveValue('2000')
   })
 
+  it('closes the draft form when a new quote starts', () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[draft]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yeni teklif' }))
+    expect(screen.getAllByLabelText('Başlık')).toHaveLength(1)
+    expect(screen.getByLabelText('Başlık')).toHaveValue('')
+  })
+
   it('asks for a customer, then shows the empty pipeline and the new quote action', () => {
     const { rerender } = render(
       <Pipeline

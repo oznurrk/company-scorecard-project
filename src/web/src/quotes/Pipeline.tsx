@@ -186,7 +186,13 @@ export function Pipeline({
               </ol>
             )}
             {canWrite && customers.length > 0 && (
-              <button type="button" onClick={() => setCreating(true)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null)
+                  setCreating(true)
+                }}
+              >
                 Yeni teklif
               </button>
             )}
