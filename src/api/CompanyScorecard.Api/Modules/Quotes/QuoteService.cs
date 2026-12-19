@@ -1,6 +1,7 @@
 using System.Globalization;
 using CompanyScorecard.Api.Data;
 using CompanyScorecard.Api.Data.Entities;
+using CompanyScorecard.Api.Modules.Customers;
 using Microsoft.EntityFrameworkCore;
 
 namespace CompanyScorecard.Api.Modules.Quotes;
@@ -33,7 +34,7 @@ public sealed class QuoteOutcome
     public static QuoteOutcome StatusOnly(int status) => new() { Status = status };
 }
 
-public sealed class QuoteService(AppDbContext db, TimeProvider clock)
+public sealed class QuoteService(AppDbContext db, CustomerService customers, TimeProvider clock)
 {
     public const string Draft = "TASLAK";
     public const string Sent = "GÖNDERİLDİ";
@@ -48,8 +49,7 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
     {
         var quotes = await db.Quotes.ToListAsync(cancellationToken);
         var revisions = await db.QuoteRevisions.ToListAsync(cancellationToken);
-        var customers = await db.Customers.ToListAsync(cancellationToken);
-        var names = customers.ToDictionary(customer => customer.Id, customer => customer.Name);
+        var names = await customers.NamesByIdAsync(cancellationToken);
         var today = Today();
 
         return quotes
@@ -80,7 +80,7 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
             return failure;
         }
 
-        if (customerId is null || await db.Customers.SingleOrDefaultAsync(customer => customer.Id == customerId, cancellationToken) is null)
+        if (customerId is null || !await customers.ExistsAsync(customerId.Value, cancellationToken))
         {
             return QuoteOutcome.Fail(422, "CUSTOMER_REQUIRED", "Müşteri gerekli.");
         }
@@ -146,7 +146,7 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
             return QuoteOutcome.Fail(422, "QUOTE_NOT_DRAFT", "Yalnız taslak değiştirilir.");
         }
 
-        if (customerId is null || await db.Customers.SingleOrDefaultAsync(customer => customer.Id == customerId, cancellationToken) is null)
+        if (customerId is null || !await customers.ExistsAsync(customerId.Value, cancellationToken))
         {
             return QuoteOutcome.Fail(422, "CUSTOMER_REQUIRED", "Müşteri gerekli.");
         }
@@ -341,11 +341,11 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
     private async Task<QuoteView> ViewAsync(Quote quote, CancellationToken cancellationToken)
     {
         var revisions = await db.QuoteRevisions.Where(revision => revision.QuoteId == quote.Id).ToListAsync(cancellationToken);
-        var customer = await db.Customers.SingleOrDefaultAsync(row => row.Id == quote.CustomerId, cancellationToken);
         var names = new Dictionary<Guid, string>();
-        if (customer is not null)
+        var customerName = await customers.NameAsync(quote.CustomerId, cancellationToken);
+        if (customerName is not null)
         {
-            names[customer.Id] = customer.Name;
+            names[quote.CustomerId] = customerName;
         }
 
         return ToView(quote, revisions, names, Today());
