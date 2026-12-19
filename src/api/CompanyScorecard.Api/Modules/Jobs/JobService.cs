@@ -639,7 +639,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
         string? note,
         CancellationToken cancellationToken)
     {
-        if (db.Database.IsRelational())
+        try
         {
             var rows = await db.RevenueLines
                 .Where(row => row.Id == line.Id && row.Status == Waiting)
@@ -657,22 +657,25 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             await db.Entry(line).ReloadAsync(cancellationToken);
             return true;
         }
-
-        if (line.Status != Waiting)
+        catch (InvalidOperationException)
         {
-            return false;
-        }
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            if (line.Status != Waiting)
+            {
+                return false;
+            }
 
-        line.Status = Collected;
-        line.CollectedOn = day;
-        line.Note = note;
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+            line.Status = Collected;
+            line.CollectedOn = day;
+            line.Note = note;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
     }
 
     private async Task<bool> MarkWaitingAsync(RevenueLine line, CancellationToken cancellationToken)
     {
-        if (db.Database.IsRelational())
+        try
         {
             var rows = await db.RevenueLines
                 .Where(row => row.Id == line.Id && row.Status == Collected)
@@ -690,17 +693,20 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             await db.Entry(line).ReloadAsync(cancellationToken);
             return true;
         }
-
-        if (line.Status != Collected)
+        catch (InvalidOperationException)
         {
-            return false;
-        }
+            await db.Entry(line).ReloadAsync(cancellationToken);
+            if (line.Status != Collected)
+            {
+                return false;
+            }
 
-        line.Status = Waiting;
-        line.CollectedOn = null;
-        line.Note = null;
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+            line.Status = Waiting;
+            line.CollectedOn = null;
+            line.Note = null;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
     }
 
     private bool TryCollectedOn(string? collectedOn, out DateOnly day, out LineOutcome failure)
