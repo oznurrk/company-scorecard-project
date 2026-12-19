@@ -148,6 +148,7 @@ public class JobEndpointTests
         var monthly = await CreateJobAsync(client, customerId, "1000", new { template = "monthly", startPeriod = "2026-12", endPeriod = "2027-02" });
         var monthlyLines = await LinesAsync(client, monthly);
         Assert.Equal(new[] { "333", "333", "334" }, monthlyLines.Select(line => line.Amount).ToArray());
+        Assert.All(monthlyLines, line => Assert.Equal("BEKLIYOR", line.Status));
 
         var manual = await CreateJobAsync(client, customerId, "1000", new
         {
@@ -157,6 +158,7 @@ public class JobEndpointTests
         });
         var manualLines = await LinesAsync(client, manual);
         Assert.Equal(1000, manualLines.Sum(line => int.Parse(line.Amount)));
+        Assert.All(manualLines, line => Assert.Equal("BEKLIYOR", line.Status));
 
         var before = JobCount(factory);
         await AssertJobRejected(client, JobBody(customerId, "1000", "2026-12", "equal", 1));
