@@ -544,10 +544,13 @@ export default function App({
             if (token !== lineRequest.current) {
               return null
             }
-            if (typeof listed !== 'string') {
-              setLines(listed)
-              setLineState('ready')
+            if (typeof listed === 'string') {
+              setLineState('error')
+              setLineError(listed)
+              return listed
             }
+            setLines(listed)
+            setLineState('ready')
             return null
           }}
           onUndo={async (jobId: string, period: string) => {
@@ -560,10 +563,13 @@ export default function App({
             if (token !== lineRequest.current) {
               return null
             }
-            if (typeof listed !== 'string') {
-              setLines(listed)
-              setLineState('ready')
+            if (typeof listed === 'string') {
+              setLineState('error')
+              setLineError(listed)
+              return listed
             }
+            setLines(listed)
+            setLineState('ready')
             return null
           }}
         />
