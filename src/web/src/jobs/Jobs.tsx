@@ -47,7 +47,7 @@ export function Jobs({
 }: JobsProps) {
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [collectingPeriod, setCollectingPeriod] = useState<string | null>(null)
+  const [collecting, setCollecting] = useState<{ jobId: string; period: string } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const canWrite = me.role === 'Owner' || me.role === 'Sales'
   const canCollect = me.role === 'Owner' || me.role === 'Finance'
@@ -104,6 +104,7 @@ export function Jobs({
                         className="link"
                         onClick={() => {
                           setSelectedId(job.id)
+                          setCollecting(null)
                           void onOpenLines?.(job.id)
                         }}
                       >
@@ -151,7 +152,10 @@ export function Jobs({
                       {line.note ? ` · ${line.note}` : ''}
                       {line.overdue ? ' · GECİKTİ' : ''}
                       {canCollect && selected.status !== 'İPTAL' && line.status === 'BEKLIYOR' && (
-                        <button type="button" onClick={() => setCollectingPeriod(line.period)}>
+                        <button
+                          type="button"
+                          onClick={() => setCollecting({ jobId: selected.id, period: line.period })}
+                        >
                           Tahsil et
                         </button>
                       )}
@@ -174,12 +178,12 @@ export function Jobs({
                 Yeni iş
               </button>
             )}
-            {collectingPeriod && selected && (
+            {collecting && selected?.id === collecting.jobId && (
               <CollectForm
                 onSubmit={async (draft) => {
-                  const message = await (onCollect ?? (async () => null))(selected.id, collectingPeriod, draft)
+                  const message = await (onCollect ?? (async () => null))(collecting.jobId, collecting.period, draft)
                   if (!message) {
-                    setCollectingPeriod(null)
+                    setCollecting(null)
                   }
                   return message
                 }}

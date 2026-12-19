@@ -338,6 +338,29 @@ describe('Jobs', () => {
     expect(screen.getByText(/GECİKTİ/)).toBeInTheDocument()
   })
 
+  it('closes the collect form when another job is selected', () => {
+    const other: Job = { ...job, id: 'j2', number: 'İŞ-002' }
+    render(
+      <Jobs
+        me={me('Owner')}
+        customers={[customer]}
+        jobs={[job, other]}
+        lines={[{ period: '2026-12', amount: '1000', status: 'BEKLIYOR', overdue: false }]}
+        lineState="ready"
+        lineJobId="j1"
+        onOpenCustomers={() => undefined}
+        onOpenQuotes={() => undefined}
+        onLogout={() => undefined}
+        onOpenLines={async () => undefined}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'İŞ-001' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tahsil et' }))
+    expect(screen.getByLabelText('Tarih')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'İŞ-002' }))
+    expect(screen.queryByLabelText('Tarih')).not.toBeInTheDocument()
+  })
+
   it('keeps the collected line and shows an alert when undo is rejected', async () => {
     render(
       <Jobs
