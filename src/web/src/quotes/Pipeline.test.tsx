@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { MemberRole } from '../api/session'
+import type { Quote } from '../api/quotes'
+import { Pipeline } from './Pipeline'
+
+afterEach(() => cleanup())
+
+const customer = { id: 'c1', name: 'Ada Ltd', contact: '', tags: [] as string[] }
+
+const draft: Quote = {
+  id: 'q1',
+  number: 'TKF-2026-001',
+  customerName: 'Ada Ltd',
+  title: 'Cephe',
+  amount: '1000',
+  status: 'TASLAK',
+  ownerName: 'Ayşe',
+  ageDays: 0,
+  validUntil: '2026-12-19',
+  scopeNote: '',
+}
+
+function me(role: MemberRole) {
+  return { name: 'Ayşe', role, organizationName: 'Demo Organizasyon' }
+}
+
+describe('Pipeline', () => {
+  it('shows draft number, title, formatted amount and TASLAK', () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[draft]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+
+    expect(screen.getByText(/TKF-2026-001/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cephe' })).toBeInTheDocument()
+    expect(screen.getByText(/1\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/TASLAK/)).toBeInTheDocument()
+  })
+
+  it('asks for a customer, then shows the empty pipeline and the new quote action', () => {
+    const { rerender } = render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[]}
+        quotes={[]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: 'Önce müşteri ekleyin.' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yeni teklif' })).not.toBeInTheDocument()
+
+    rerender(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yeni teklif' })).toBeInTheDocument()
+  })
+
+  it('shows the new quote action only to owner and sales', () => {
+    const { rerender } = render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Yeni teklif' })).toBeInTheDocument()
+
+    rerender(
+      <Pipeline
+        me={me('Sales')}
+        customers={[customer]}
+        quotes={[]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Yeni teklif' })).toBeInTheDocument()
+
+    for (const role of ['Finance', 'Viewer'] as const) {
+      rerender(
+        <Pipeline
+          me={me(role)}
+          customers={[customer]}
+          quotes={[]}
+          onOpenCustomers={() => undefined}
+          onLogout={() => undefined}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: 'Yeni teklif' })).not.toBeInTheDocument()
+    }
+  })
+
+  it('shows revisions for the selected quote', () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'REVİZYONDA', amount: '1800' }]}
+        revisions={[
+          { version: 0, amount: '1000', scopeNote: '', current: false },
+          { version: 1, amount: '1800', scopeNote: 'ek', current: true },
+        ]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cephe' }))
+    expect(screen.getByText(/R0 · 1\.000/)).toBeInTheDocument()
+    expect(screen.getByText(/R1 · 1\.800/)).toBeInTheDocument()
+    expect(screen.getByText(/geçerli/)).toBeInTheDocument()
+  })
+
+  it('shows loading and a stack-free error', () => {
+    const { rerender } = render(
+      <Pipeline
+        me={me('Owner')}
+        state="loading"
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Yükleniyor…')
+
+    rerender(
+      <Pipeline
+        me={me('Owner')}
+        state="error"
+        errorMessage="Teklif listesi alınamadı."
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Teklif listesi alınamadı.')
+    expect(screen.queryByText(/at \w+/)).not.toBeInTheDocument()
+  })
+})
