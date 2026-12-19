@@ -347,6 +347,7 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Job
                 quote.OrganizationId,
                 quote.CustomerId,
                 quote.Id,
+                quote.Number,
                 amount,
                 allocation,
                 cancellationToken);

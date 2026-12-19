@@ -12,6 +12,7 @@ const job: Job = {
   id: 'j1',
   customerId: 'c1',
   quoteId: 'q1',
+  quoteNumber: 'TKF-2026-001',
   number: 'İŞ-001',
   customerName: 'Ada Ltd',
   amount: '1000',
@@ -55,7 +56,7 @@ describe('Jobs', () => {
     expect(screen.getByText(/Ada Ltd/)).toBeInTheDocument()
     expect(screen.getByText(/1\.000/)).toBeInTheDocument()
     expect(screen.getByText(/AKTİF/)).toBeInTheDocument()
-    expect(screen.getByText(/q1/)).toBeInTheDocument()
+    expect(screen.getByText(/TKF-2026-001/)).toBeInTheDocument()
   })
 
   it('hides the new job action from finance and viewer', () => {

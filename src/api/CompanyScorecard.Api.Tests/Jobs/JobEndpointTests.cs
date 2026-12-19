@@ -35,6 +35,7 @@ public class JobEndpointTests
         Assert.Equal(JsonValueKind.String, job.GetProperty("amount").ValueKind);
         Assert.Equal("1800", job.GetProperty("amount").GetString());
         Assert.Equal(quote.Id, job.GetProperty("quoteId").GetGuid());
+        Assert.Equal(quote.Number, job.GetProperty("quoteNumber").GetString());
         Assert.Equal("Ada Ltd", job.GetProperty("customerName").GetString());
         Assert.Equal("AKTİF", job.GetProperty("status").GetString());
 
@@ -272,6 +273,7 @@ public class JobEndpointTests
         Assert.Equal(2, list.GetArrayLength());
         Assert.Equal("2000", list[0].GetProperty("amount").GetString());
         Assert.Equal(quote.Id, list[0].GetProperty("quoteId").GetGuid());
+        Assert.Equal(quote.Number, list[0].GetProperty("quoteNumber").GetString());
         Assert.Equal("Ada Ltd", list[0].GetProperty("customerName").GetString());
         Assert.StartsWith("İŞ-", list[0].GetProperty("number").GetString());
         Assert.Equal("AKTİF", list[0].GetProperty("status").GetString());

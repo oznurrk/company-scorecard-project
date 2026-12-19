@@ -11,6 +11,7 @@ public sealed record JobView(
     Guid Id,
     Guid CustomerId,
     Guid? QuoteId,
+    string? QuoteNumber,
     string Number,
     string CustomerName,
     string Amount,
@@ -100,13 +101,14 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             return amountFailure;
         }
 
-        return await OpenAsync(organizationId, customerId.Value, null, parsed, allocation, cancellationToken);
+        return await OpenAsync(organizationId, customerId.Value, null, null, parsed, allocation, cancellationToken);
     }
 
     public async Task<JobOutcome> OpenFromWonQuoteAsync(
         Guid organizationId,
         Guid customerId,
         Guid quoteId,
+        string quoteNumber,
         decimal amount,
         AllocationInput allocation,
         CancellationToken cancellationToken)
@@ -122,7 +124,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             return JobOutcome.Fail(422, "QUOTE_ALREADY_WON", "Bu teklif zaten kazanıldı.");
         }
 
-        return await OpenAsync(organizationId, customerId, quoteId, amount, allocation, cancellationToken);
+        return await OpenAsync(organizationId, customerId, quoteId, quoteNumber, amount, allocation, cancellationToken);
     }
 
     public async Task<JobOutcome> CompleteAsync(MemberRole role, Guid id, CancellationToken cancellationToken) =>
@@ -162,6 +164,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
         Guid organizationId,
         Guid customerId,
         Guid? quoteId,
+        string? quoteNumber,
         decimal amount,
         AllocationInput allocation,
         CancellationToken cancellationToken)
@@ -177,6 +180,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             OrganizationId = organizationId,
             CustomerId = customerId,
             QuoteId = quoteId,
+            QuoteNumber = quoteNumber,
             Number = await NextNumberAsync(cancellationToken),
             Amount = amount,
             Status = Active,
@@ -400,6 +404,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             job.Id,
             job.CustomerId,
             job.QuoteId,
+            job.QuoteNumber,
             job.Number,
             customerName ?? "",
             FormatAmount(job.Amount),
@@ -502,7 +507,7 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
     public static string FormatAmount(decimal amount) =>
         decimal.Truncate(amount).ToString(CultureInfo.InvariantCulture);
 
-    private static JobView EmptyView() => new(Guid.Empty, Guid.Empty, null, "", "", "", "");
+    private static JobView EmptyView() => new(Guid.Empty, Guid.Empty, null, null, "", "", "", "");
 
     private static bool IsUniqueViolation(DbUpdateException exception)
     {

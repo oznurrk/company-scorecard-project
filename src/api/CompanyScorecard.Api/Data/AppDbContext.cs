@@ -86,6 +86,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Number).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.QuoteNumber).HasMaxLength(16);
             entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Amount).HasColumnType("numeric");
             entity.HasIndex(x => new { x.OrganizationId, x.Number }).IsUnique();

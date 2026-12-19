@@ -106,6 +106,10 @@ namespace CompanyScorecard.Api.Data.Migrations
                     b.Property<Guid?>("QuoteId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("QuoteNumber")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)

@@ -106,7 +106,7 @@ export function Jobs({
                     </h3>
                     <p>
                       {job.customerName} · {formatAmount(job.amount)} · {job.status}
-                      {job.quoteId ? ` · ${job.quoteId}` : ''}
+                      {job.quoteNumber ? ` · ${job.quoteNumber}` : ''}
                     </p>
                     {canWrite && job.status === 'AKTİF' && (
                       <>

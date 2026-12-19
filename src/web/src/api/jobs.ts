@@ -2,6 +2,7 @@ export type Job = {
   id: string
   customerId: string
   quoteId: string | null
+  quoteNumber: string | null
   number: string
   customerName: string
   amount: string
