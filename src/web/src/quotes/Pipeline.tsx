@@ -18,6 +18,7 @@ type PipelineProps = {
   onOpenCustomers: () => void
   onLogout: () => void
   onCreate?: (draft: QuoteDraft) => Promise<string | null>
+  onUpdate?: (id: string, draft: QuoteDraft) => Promise<string | null>
   onSend?: (id: string) => Promise<string | null>
   onRevise?: (id: string, amount: string, scopeNote: string) => Promise<string | null>
   onLose?: (id: string, reason: string) => Promise<string | null>
@@ -35,6 +36,7 @@ export function Pipeline({
   onOpenCustomers,
   onLogout,
   onCreate,
+  onUpdate,
   onSend,
   onRevise,
   onLose,
@@ -42,6 +44,7 @@ export function Pipeline({
   onOpenRevisions,
 }: PipelineProps) {
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Quote | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const canWrite = me.role === 'Owner' || me.role === 'Sales'
@@ -107,9 +110,14 @@ export function Pipeline({
                       {quote.ownerName} · {quote.ageDays} gün
                     </p>
                     {canWrite && quote.status === 'TASLAK' && (
-                      <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
-                        Gönder
-                      </button>
+                      <>
+                        <button type="button" onClick={() => setEditing(quote)}>
+                          Düzenle
+                        </button>
+                        <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
+                          Gönder
+                        </button>
+                      </>
                     )}
                     {canWrite && quote.status === 'REVİZYONDA' && (
                       <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
@@ -168,6 +176,19 @@ export function Pipeline({
                 }}
               />
             )}
+            {editing && (
+              <QuoteForm
+                customers={customers}
+                initial={editing}
+                onSubmit={async (draft) => {
+                  const message = await (onUpdate ?? (async () => null))(editing.id, draft)
+                  if (!message) {
+                    setEditing(null)
+                  }
+                  return message
+                }}
+              />
+            )}
             {actionError && (
               <p className="error" role="alert">
                 {actionError}
@@ -182,15 +203,16 @@ export function Pipeline({
 
 type QuoteFormProps = {
   customers: Customer[]
+  initial?: Quote
   onSubmit: (draft: QuoteDraft) => Promise<string | null>
 }
 
-export function QuoteForm({ customers, onSubmit }: QuoteFormProps) {
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? '')
-  const [title, setTitle] = useState('')
-  const [amount, setAmount] = useState('')
-  const [validUntil, setValidUntil] = useState('')
-  const [scopeNote, setScopeNote] = useState('')
+export function QuoteForm({ customers, initial, onSubmit }: QuoteFormProps) {
+  const [customerId, setCustomerId] = useState(initial?.customerId ?? customers[0]?.id ?? '')
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [amount, setAmount] = useState(initial?.amount ?? '')
+  const [validUntil, setValidUntil] = useState(initial?.validUntil ?? '')
+  const [scopeNote, setScopeNote] = useState(initial?.scopeNote ?? '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

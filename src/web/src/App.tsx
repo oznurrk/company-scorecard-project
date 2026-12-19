@@ -8,6 +8,7 @@ import {
   loseQuote,
   reviseQuote,
   sendQuote,
+  updateQuote,
   withdrawQuote,
   type Quote,
   type QuoteDraft,
@@ -305,6 +306,17 @@ export default function App({
             if (typeof listed === 'string') {
               setQuotes((current) => [...current, result])
             } else {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onUpdate={async (id, draft) => {
+            const result = await updateQuote(id, draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
               setQuotes(listed)
             }
             return null

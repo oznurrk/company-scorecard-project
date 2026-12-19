@@ -8,6 +8,7 @@ namespace CompanyScorecard.Api.Modules.Quotes;
 
 public sealed record QuoteView(
     Guid Id,
+    Guid CustomerId,
     string Number,
     string CustomerName,
     string Title,
@@ -367,6 +368,7 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Tim
         names.TryGetValue(quote.CustomerId, out var customerName);
         return new QuoteView(
             quote.Id,
+            quote.CustomerId,
             quote.Number,
             customerName ?? "",
             quote.Title,
@@ -440,7 +442,7 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Tim
         }
 
         draft = new DraftInput(trimmed, parsed, date, note);
-        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, "", "", "", "", "", "", 0, "", ""));
+        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, Guid.Empty, "", "", "", "", "", "", 0, "", ""));
         return true;
     }
 
@@ -475,7 +477,7 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Tim
             return false;
         }
 
-        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, "", "", "", "", "", "", 0, "", ""));
+        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, Guid.Empty, "", "", "", "", "", "", 0, "", ""));
         return true;
     }
 
@@ -488,7 +490,7 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Tim
             return false;
         }
 
-        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, "", "", "", "", "", "", 0, "", ""));
+        failure = QuoteOutcome.Ok(new QuoteView(Guid.Empty, Guid.Empty, "", "", "", "", "", "", 0, "", ""));
         return true;
     }
 

@@ -1,5 +1,6 @@
 export type Quote = {
   id: string
+  customerId: string
   number: string
   customerName: string
   title: string

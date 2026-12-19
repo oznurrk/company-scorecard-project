@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { MemberRole } from '../api/session'
 import type { Quote } from '../api/quotes'
@@ -10,6 +10,7 @@ const customer = { id: 'c1', name: 'Ada Ltd', contact: '', tags: [] as string[] 
 
 const draft: Quote = {
   id: 'q1',
+  customerId: 'c1',
   number: 'TKF-2026-001',
   customerName: 'Ada Ltd',
   title: 'Cephe',
@@ -41,6 +42,29 @@ describe('Pipeline', () => {
     expect(screen.getByRole('button', { name: 'Cephe' })).toBeInTheDocument()
     expect(screen.getByText(/1\.000/)).toBeInTheDocument()
     expect(screen.getByText(/TASLAK/)).toBeInTheDocument()
+  })
+
+  it('lets the owner edit a draft', async () => {
+    const updates: string[] = []
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[draft]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onUpdate={async (_id, next) => {
+          updates.push(next.title)
+          return null
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Düzenle' }))
+    fireEvent.change(screen.getByLabelText('Başlık'), { target: { value: 'Yeni cephe' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi kaydet' }))
+
+    await waitFor(() => expect(updates).toEqual(['Yeni cephe']))
   })
 
   it('asks for a customer, then shows the empty pipeline and the new quote action', () => {
