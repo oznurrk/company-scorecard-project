@@ -117,7 +117,13 @@ export function Pipeline({
                     </p>
                     {canWrite && quote.status === 'TASLAK' && (
                       <>
-                        <button type="button" onClick={() => setEditing(quote)}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCreating(false)
+                            setEditing(quote)
+                          }}
+                        >
                           Düzenle
                         </button>
                         <button type="button" onClick={() => void run(() => (onSend ?? (async () => null))(quote.id))}>
@@ -198,6 +204,7 @@ export function Pipeline({
             )}
             {editing && (
               <QuoteForm
+                key={editing.id}
                 customers={customers}
                 initial={editing}
                 onSubmit={async (draft) => {

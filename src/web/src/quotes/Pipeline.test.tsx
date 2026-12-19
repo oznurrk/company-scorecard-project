@@ -67,6 +67,27 @@ describe('Pipeline', () => {
     await waitFor(() => expect(updates).toEqual(['Yeni cephe']))
   })
 
+  it('reloads the form when another draft is edited', () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[
+          draft,
+          { ...draft, id: 'q2', number: 'TKF-2026-002', title: 'Cati', amount: '2000' },
+        ]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Düzenle' })[0])
+    expect(screen.getByLabelText('Başlık')).toHaveValue('Cephe')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Düzenle' })[1])
+    expect(screen.getByLabelText('Başlık')).toHaveValue('Cati')
+    expect(screen.getByLabelText('Tutar')).toHaveValue('2000')
+  })
+
   it('asks for a customer, then shows the empty pipeline and the new quote action', () => {
     const { rerender } = render(
       <Pipeline
