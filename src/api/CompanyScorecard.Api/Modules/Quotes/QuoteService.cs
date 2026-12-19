@@ -2,7 +2,9 @@ using System.Globalization;
 using CompanyScorecard.Api.Data;
 using CompanyScorecard.Api.Data.Entities;
 using CompanyScorecard.Api.Modules.Customers;
+using CompanyScorecard.Api.Modules.Jobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CompanyScorecard.Api.Modules.Quotes;
 
@@ -35,11 +37,12 @@ public sealed class QuoteOutcome
     public static QuoteOutcome StatusOnly(int status) => new() { Status = status };
 }
 
-public sealed class QuoteService(AppDbContext db, CustomerService customers, TimeProvider clock)
+public sealed class QuoteService(AppDbContext db, CustomerService customers, JobService jobs, TimeProvider clock)
 {
     public const string Draft = "TASLAK";
     public const string Sent = "GÖNDERİLDİ";
     public const string Revising = "REVİZYONDA";
+    public const string Won = "KAZANILDI";
     public const string Lost = "KAYBEDİLDİ";
     public const string Withdrawn = "VAZGEÇİLDİ";
 
@@ -304,6 +307,87 @@ public sealed class QuoteService(AppDbContext db, CustomerService customers, Tim
         quote.Status = Withdrawn;
         await db.SaveChangesAsync(cancellationToken);
         return QuoteOutcome.Ok(await ViewAsync(quote, cancellationToken));
+    }
+
+    public async Task<QuoteOutcome> WinAsync(
+        MemberRole role,
+        Guid id,
+        AllocationInput allocation,
+        CancellationToken cancellationToken)
+    {
+        if (!CanWrite(role))
+        {
+            return QuoteOutcome.StatusOnly(403);
+        }
+
+        var quote = await db.Quotes.SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+        if (quote is null)
+        {
+            return QuoteOutcome.StatusOnly(404);
+        }
+
+        if (quote.Status != Sent)
+        {
+            return QuoteOutcome.Fail(422, "QUOTE_NOT_WINNABLE", "Yalnız gönderilmiş teklif kazanılır.");
+        }
+
+        var revisions = await db.QuoteRevisions.Where(revision => revision.QuoteId == quote.Id).ToListAsync(cancellationToken);
+        var latest = revisions.OrderByDescending(revision => revision.Version).FirstOrDefault();
+        var amount = latest?.Amount ?? quote.DraftAmount;
+
+        IDbContextTransaction? transaction = null;
+        if (db.Database.IsRelational())
+        {
+            transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        }
+
+        try
+        {
+            var opened = await jobs.OpenFromWonQuoteAsync(
+                quote.OrganizationId,
+                quote.CustomerId,
+                quote.Id,
+                quote.Number,
+                amount,
+                allocation,
+                cancellationToken);
+            if (opened.Failure is not null || opened.Job is null)
+            {
+                if (transaction is not null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+
+                return opened.Failure is null
+                    ? QuoteOutcome.Fail(422, "ALLOCATION_INVALID", "Dağıtım uygulanamadı.")
+                    : QuoteOutcome.Fail(opened.Failure.Status, opened.Failure.Code, opened.Failure.Title);
+            }
+
+            quote.Status = Won;
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return QuoteOutcome.Ok(await ViewAsync(quote, cancellationToken));
+        }
+        catch
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            throw;
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync();
+            }
+        }
     }
 
     public async Task<IReadOnlyList<QuoteRevisionView>?> ListRevisionsAsync(Guid id, CancellationToken cancellationToken)

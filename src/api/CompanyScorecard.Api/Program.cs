@@ -5,6 +5,7 @@ using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
 using CompanyScorecard.Api.Modules.Customers;
 using CompanyScorecard.Api.Modules.Identity;
+using CompanyScorecard.Api.Modules.Jobs;
 using CompanyScorecard.Api.Modules.Quotes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,6 +35,7 @@ builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<OrganizationService>();
 builder.Services.AddScoped<CustomerService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -370,6 +372,98 @@ app.MapPost("/api/quotes/{id:guid}/withdraw", async (
     return ToQuoteResult(await quotes.WithdrawAsync(role, id, cancellationToken), created: false);
 });
 
+app.MapPost("/api/quotes/{id:guid}/win", async (
+    Guid id,
+    AllocationBody body,
+    HttpContext http,
+    QuoteService quotes,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToQuoteResult(await quotes.WinAsync(role, id, body.ToInput(), cancellationToken), created: false);
+});
+
+app.MapGet("/api/jobs", async (HttpContext http, JobService jobs, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(await jobs.ListAsync(cancellationToken));
+});
+
+app.MapPost("/api/jobs", async (
+    JobBody body,
+    HttpContext http,
+    JobService jobs,
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    var outcome = await jobs.CreateAsync(
+        role,
+        db.CurrentOrganizationId,
+        body.CustomerId,
+        body.Amount,
+        body.ToInput(),
+        cancellationToken);
+    return ToJobResult(outcome, created: true);
+});
+
+app.MapGet("/api/jobs/{id:guid}/lines", async (
+    Guid id,
+    HttpContext http,
+    JobService jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var lines = await jobs.ListLinesAsync(id, cancellationToken);
+    return lines is null
+        ? AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "İş bulunamadı.")
+        : Results.Ok(lines);
+});
+
+app.MapPost("/api/jobs/{id:guid}/complete", async (
+    Guid id,
+    HttpContext http,
+    JobService jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToJobResult(await jobs.CompleteAsync(role, id, cancellationToken), created: false);
+});
+
+app.MapPost("/api/jobs/{id:guid}/cancel", async (
+    Guid id,
+    HttpContext http,
+    JobService jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToJobResult(await jobs.CancelAsync(role, id, cancellationToken), created: false);
+});
+
 var shouldSeed = app.Environment.IsDevelopment()
     && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -397,6 +491,28 @@ static bool TryWriter(HttpContext http, out MemberRole role, out IResult unautho
     }
 
     return Enum.TryParse(http.User.FindFirstValue(ClaimTypes.Role), out role);
+}
+
+static IResult ToJobResult(JobOutcome outcome, bool created)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Job is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "İş bulunamadı.");
+    }
+
+    return created
+        ? Results.Created($"/api/jobs/{outcome.Job.Id}", outcome.Job)
+        : Results.Ok(outcome.Job);
 }
 
 static IResult ToQuoteResult(QuoteOutcome outcome, bool created)
@@ -454,6 +570,39 @@ public sealed record CustomerBody(string? Name, string? Contact, string? Tags);
 public sealed record QuoteBody(Guid? CustomerId, string? Title, string? Amount, string? ValidUntil, string? ScopeNote);
 public sealed record RevisionBody(string? Amount, string? ScopeNote);
 public sealed record LoseBody(string? Reason);
+public sealed record AllocationLineBody(string? Period, string? Amount);
+public sealed record AllocationBody(
+    string? Template,
+    string? StartPeriod,
+    int? InstallmentCount,
+    string? EndPeriod,
+    AllocationLineBody[]? Lines)
+{
+    public AllocationInput ToInput() =>
+        new(
+            Template,
+            StartPeriod,
+            InstallmentCount,
+            EndPeriod,
+            Lines?.Select(line => new AllocationLineInput(line.Period, line.Amount)).ToArray());
+}
+public sealed record JobBody(
+    Guid? CustomerId,
+    string? Amount,
+    string? Template,
+    string? StartPeriod,
+    int? InstallmentCount,
+    string? EndPeriod,
+    AllocationLineBody[]? Lines)
+{
+    public AllocationInput ToInput() =>
+        new(
+            Template,
+            StartPeriod,
+            InstallmentCount,
+            EndPeriod,
+            Lines?.Select(line => new AllocationLineInput(line.Period, line.Amount)).ToArray());
+}
 
 public static class AuthResults
 {

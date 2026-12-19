@@ -60,6 +60,7 @@
 6. React Strict Mode — dev’de çift effect; tahsilat gibi yazmalar idempotent olsun.
 7. Testcontainers — Docker yoksa integration profili koşmaz; `requires` ile ayrım (R-13).
 8. Açılış seed / `EnsureCreated` — `app.Run()` öncesinde korumasız çağrılmaz; DB yokken süreç çöker ve health sinyali hiç oluşmaz — hatayı yakala, logla, API ayakta kalsın — from 0001 review round 1 M-1.
+9. PostgreSQL unique ihlali + açık transaction — unique hatasından sonra aynı işlemde `SaveChanges` yeniden denenemez; savepoint’e dönülür. `QuoteId` tekil ihlali numara çakışması sayılmaz — from 0005 review round 1 M-3.
 
 ## Enforced by tooling
 

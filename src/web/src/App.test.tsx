@@ -64,6 +64,7 @@ describe('App shell', () => {
         loadSession={async () => (signedIn ? { state: 'ready', me: owner } : { state: 'anonymous' })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -90,6 +91,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -109,6 +111,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         writeCustomer={async (draft) => {
           const saved = {
             id: '1',
@@ -144,6 +147,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
         writeCustomer={async (draft, id) => {
           const saved = {
             id: id ?? '1',
@@ -175,6 +179,7 @@ describe('App shell', () => {
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => []}
         loadQuotes={async () => []}
+        loadJobs={async () => []}
       />,
     )
 
@@ -186,5 +191,24 @@ describe('App shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Önce müşteri ekleyin.' })).toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps customer and pipeline empty sentences and opens jobs from İşler', async () => {
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
+        loadQuotes={async () => []}
+        loadJobs={async () => []}
+      />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ada Ltd' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifler' }))
+    expect(await screen.findByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'İşler' }))
+    expect(await screen.findByRole('heading', { name: 'Henüz iş yok.' })).toBeInTheDocument()
   })
 })

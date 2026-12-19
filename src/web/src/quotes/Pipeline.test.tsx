@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { MemberRole } from '../api/session'
 import type { Quote } from '../api/quotes'
@@ -266,5 +267,116 @@ describe('Pipeline', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cati' }))
     expect(screen.queryByText(/R0 · 1\.000/)).not.toBeInTheDocument()
+  })
+
+  it('wins a sent quote from the start period and allocation form', async () => {
+    const sent = { ...draft, status: 'GÖNDERİLDİ' }
+    const wins: { id: string; startPeriod: string; template: string }[] = []
+    function Harness() {
+      const [quotes, setQuotes] = useState([sent])
+      return (
+        <Pipeline
+          me={me('Owner')}
+          customers={[customer]}
+          quotes={quotes}
+          onOpenCustomers={() => undefined}
+          onLogout={() => undefined}
+          onWin={async (id, allocation) => {
+            wins.push({ id, startPeriod: allocation.startPeriod, template: allocation.template })
+            setQuotes([])
+            return null
+          }}
+        />
+      )
+    }
+
+    render(<Harness />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    expect(screen.getByLabelText('Başlangıç dönemi')).toBeInTheDocument()
+    expect(screen.getByLabelText('Dağıtım')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Başlangıç dönemi'), { target: { value: '2026-12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+
+    await waitFor(() => expect(wins).toEqual([{ id: 'q1', startPeriod: '2026-12', template: 'oneshot' }]))
+    expect(screen.queryByRole('button', { name: 'Cephe' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+  })
+
+  it('shows loading while a win is saved', async () => {
+    let resolveWin!: (value: string | null) => void
+    const pending = new Promise<string | null>((resolve) => {
+      resolveWin = resolve
+    })
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onWin={() => pending}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Gönderiliyor…')
+    resolveWin(null)
+  })
+
+  it('shows an alert when winning is rejected', async () => {
+    render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+        onWin={async () => 'Yalnız gönderilmiş teklif kazanılır.'}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kazan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kazanmayı kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Yalnız gönderilmiş teklif kazanılır.')
+  })
+
+  it('shows the win action to sales', () => {
+    render(
+      <Pipeline
+        me={me('Sales')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Kazan' })).toBeInTheDocument()
+  })
+
+  it('hides the win action from finance and viewer', () => {
+    const sent = { ...draft, status: 'GÖNDERİLDİ' }
+    const { rerender } = render(
+      <Pipeline
+        me={me('Finance')}
+        customers={[customer]}
+        quotes={[sent]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Kazan' })).not.toBeInTheDocument()
+
+    rerender(
+      <Pipeline
+        me={me('Viewer')}
+        customers={[customer]}
+        quotes={[sent]}
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Kazan' })).not.toBeInTheDocument()
   })
 })
