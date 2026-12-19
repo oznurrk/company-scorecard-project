@@ -200,16 +200,32 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
             });
         }
 
+        var transaction = db.Database.CurrentTransaction;
+        if (transaction is not null)
+        {
+            await transaction.CreateSavepointAsync("job_open", cancellationToken);
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackToSavepointAsync("job_open", cancellationToken);
+            }
+
             db.Entry(job).State = EntityState.Detached;
             foreach (var entry in db.ChangeTracker.Entries<RevenueLine>().Where(row => row.Entity.JobId == job.Id))
             {
                 entry.State = EntityState.Detached;
+            }
+
+            if (IsQuoteUniqueViolation(ex))
+            {
+                return JobOutcome.Fail(422, "QUOTE_ALREADY_WON", "Bu teklif zaten kazanıldı.");
             }
 
             job.Id = Guid.NewGuid();
@@ -524,5 +540,20 @@ public sealed class JobService(AppDbContext db, CustomerService customers, TimeP
 
         return exception.Message.Contains("unique", StringComparison.OrdinalIgnoreCase)
             || exception.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsQuoteUniqueViolation(DbUpdateException exception)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner.Message.Contains("IX_Jobs_QuoteId", StringComparison.OrdinalIgnoreCase)
+                || inner.Message.Contains("QuoteId", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return exception.Message.Contains("IX_Jobs_QuoteId", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("QuoteId", StringComparison.OrdinalIgnoreCase);
     }
 }
