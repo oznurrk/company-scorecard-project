@@ -104,7 +104,7 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             db.Entry(quote).State = EntityState.Detached;
             quote.Number = await NextNumberAsync(cancellationToken);
@@ -494,4 +494,21 @@ public sealed class QuoteService(AppDbContext db, TimeProvider clock)
 
     public static string FormatAmount(decimal amount) =>
         decimal.Truncate(amount).ToString(CultureInfo.InvariantCulture);
+
+    private static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            var text = inner.Message;
+            if (text.Contains("23505", StringComparison.Ordinal)
+                || text.Contains("unique", StringComparison.OrdinalIgnoreCase)
+                || text.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return exception.Message.Contains("unique", StringComparison.OrdinalIgnoreCase)
+            || exception.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
+    }
 }
