@@ -17,10 +17,13 @@ import {
 } from './api/quotes'
 import {
   cancelJob,
+  collectLine,
   completeJob,
   createJob,
   fetchJobLines,
   fetchJobs,
+  undoCollect,
+  type CollectDraft,
   type Job,
   type JobDraft,
   type RevenueLine,
@@ -530,6 +533,30 @@ export default function App({
             }
             setLines(listed)
             setLineState('ready')
+          }}
+          onCollect={async (jobId: string, period: string, draft: CollectDraft) => {
+            const result = await collectLine(jobId, period, draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await fetchJobLines(jobId)
+            if (typeof listed !== 'string') {
+              setLines(listed)
+              setLineState('ready')
+            }
+            return null
+          }}
+          onUndo={async (jobId: string, period: string) => {
+            const result = await undoCollect(jobId, period)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await fetchJobLines(jobId)
+            if (typeof listed !== 'string') {
+              setLines(listed)
+              setLineState('ready')
+            }
+            return null
           }}
         />
       )}

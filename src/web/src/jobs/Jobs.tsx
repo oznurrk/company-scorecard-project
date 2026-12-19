@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Customer } from '../api/customers'
 import { formatAmount } from '../api/quotes'
-import { allocationFrom, type Job, type JobDraft, type RevenueLine } from '../api/jobs'
+import { allocationFrom, type CollectDraft, type Job, type JobDraft, type RevenueLine } from '../api/jobs'
 import type { Me } from '../api/session'
 
 type JobsProps = {
@@ -21,6 +21,8 @@ type JobsProps = {
   onComplete?: (id: string) => Promise<string | null>
   onCancel?: (id: string) => Promise<string | null>
   onOpenLines?: (id: string) => Promise<void>
+  onCollect?: (jobId: string, period: string, draft: CollectDraft) => Promise<string | null>
+  onUndo?: (jobId: string, period: string) => Promise<string | null>
 }
 
 export function Jobs({
@@ -40,11 +42,15 @@ export function Jobs({
   onComplete,
   onCancel,
   onOpenLines,
+  onCollect,
+  onUndo,
 }: JobsProps) {
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [collectingPeriod, setCollectingPeriod] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const canWrite = me.role === 'Owner' || me.role === 'Sales'
+  const canCollect = me.role === 'Owner' || me.role === 'Finance'
   const selected = jobs.find((job) => job.id === selectedId) ?? null
 
   async function run(action: () => Promise<string | null>) {
@@ -141,6 +147,24 @@ export function Jobs({
                   {lines.map((line) => (
                     <li key={line.period}>
                       {line.period} · {formatAmount(line.amount)} · {line.status}
+                      {line.collectedOn ? ` · ${line.collectedOn}` : ''}
+                      {line.note ? ` · ${line.note}` : ''}
+                      {line.overdue ? ' · GECİKTİ' : ''}
+                      {canCollect && selected.status !== 'İPTAL' && line.status === 'BEKLIYOR' && (
+                        <button type="button" onClick={() => setCollectingPeriod(line.period)}>
+                          Tahsil et
+                        </button>
+                      )}
+                      {canCollect && selected.status !== 'İPTAL' && line.status === 'TAHSIL_EDILDI' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void run(() => (onUndo ?? (async () => null))(selected.id, line.period))
+                          }
+                        >
+                          Geri al
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -149,6 +173,17 @@ export function Jobs({
               <button type="button" onClick={() => setCreating(true)}>
                 Yeni iş
               </button>
+            )}
+            {collectingPeriod && selected && (
+              <CollectForm
+                onSubmit={async (draft) => {
+                  const message = await (onCollect ?? (async () => null))(selected.id, collectingPeriod, draft)
+                  if (!message) {
+                    setCollectingPeriod(null)
+                  }
+                  return message
+                }}
+              />
             )}
             {creating && (
               <JobForm
@@ -177,6 +212,54 @@ export function Jobs({
 type JobFormProps = {
   customers: Customer[]
   onSubmit: (draft: JobDraft) => Promise<string | null>
+}
+
+type CollectFormProps = {
+  onSubmit: (draft: CollectDraft) => Promise<string | null>
+}
+
+export function CollectForm({ onSubmit }: CollectFormProps) {
+  const [collectedOn, setCollectedOn] = useState('')
+  const [note, setNote] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (note.trim().length > 200) {
+      setError('Not en çok 200 karakter olabilir.')
+      return
+    }
+    setSubmitting(true)
+    const message = await onSubmit({ collectedOn, note })
+    setSubmitting(false)
+    setError(message)
+  }
+
+  return (
+    <form className="card-form" onSubmit={(event) => void save(event)}>
+      <label>
+        Tarih
+        <input value={collectedOn} onChange={(event) => setCollectedOn(event.target.value)} />
+      </label>
+      <label>
+        Not
+        <input value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {submitting ? (
+        <p className="status" role="status">
+          Gönderiliyor…
+        </p>
+      ) : (
+        <button type="submit">Tahsilatı kaydet</button>
+      )}
+    </form>
+  )
 }
 
 export function JobForm({ customers, onSubmit }: JobFormProps) {
