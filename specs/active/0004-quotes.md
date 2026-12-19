@@ -3,7 +3,7 @@
 - Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
-- Self-critique: pending (kalan sınırlar onay bekliyor)
+- Self-critique: done
 
 ## Intent
 
@@ -11,8 +11,8 @@ Satış ve sahip, müşteriye verdikleri teklifi kurum içinde durumlu bir hat o
 
 ## Requirements
 
-1. Giriş yapmış sahip veya satış, kendi kurumundaki bir müşteriye teklif açar. Teklif taslak olarak doğar ve kurum içinde o yıl `TKF-YYYY-NNN` kimliğini alır; sıra 001’den başlar. Başlık zorunludur: baştaki ve sondaki boşluk atılır, kalan 1–200 karakterdir. Tutar zorunludur: KDV hariç, kuruşsuz tam sayı, 1 ile 999999999 arasındadır. Geçerlilik zorunlu bir takvim tarihidir; oluştururken bugünden önce olamaz. Kapsam notu isteğe bağlıdır: boşlukları atılır, doluysa en çok 500 karakterdir. Müşteri yoksa, başka kurumun müşterisiyse veya bu kurallar bozulursa teklif oluşmaz.
-2. Taslak iken sahip veya satış başlığı, tutarı, geçerliliği, kapsam notunu ve müşteriyi değiştirebilir. Gönderilmiş teklifin bu alanları yerinde değişmez.
+1. Giriş yapmış sahip veya satış, kendi kurumundaki bir müşteriye teklif açar. Teklif taslak olarak doğar ve kurum içinde o yıl `TKF-YYYY-NNN` kimliğini alır; sıra 001’den başlar. Başlık zorunludur: baştaki ve sondaki boşluk atılır, kalan 1–200 karakterdir. Tutar zorunludur: KDV hariç, kuruşsuz tam sayı, 1 ile 999999999 arasındadır. Girişte bin ayracı kabul edilir; kuruş reddedilir. Tutar hatta bin ayracıyla görünür. Geçerlilik zorunlu bir takvim tarihidir; oluştururken bugünden önce olamaz. Bugün ve yaş, Europe/Istanbul takvim gününe göredir. Kapsam notu isteğe bağlıdır: boşlukları atılır, doluysa en çok 500 karakterdir. Müşteri yoksa, başka kurumun müşterisiyse veya bu kurallar bozulursa teklif oluşmaz.
+2. Taslak iken sahip veya satış başlığı, tutarı, geçerliliği, kapsam notunu ve müşteriyi değiştirebilir. Düzenlemede de geçmiş geçerlilik reddedilir ve kayıt değişmez. Gönderilmiş teklifin bu alanları yerinde değişmez.
 3. Sahip veya satış taslağı gönderir; durum GÖNDERİLDİ olur. Geçerlilik bugünden önceyse gönderim reddedilir ve durum değişmez.
 4. GÖNDERİLDİ teklife sahip veya satış yeni sürüm ekler. Yeni sürüm tutar ve isteğe bağlı kapsam notu taşır; tutar kuralı ilk sürümle aynıdır. Durum REVİZYONDA olur. Eski sürüm silinmez ve değişmez. Son sürüm geçerlidir. REVİZYONDA teklif yeniden gönderilince durum yine GÖNDERİLDİ olur. Taslak veya kapalı teklife sürüm eklenmez.
 5. GÖNDERİLDİ veya REVİZYONDA teklif kaybedilebilir. Kayıp nedeni zorunludur: fiyat, rakip, zamanlama veya diğer. Nedensiz kayıp reddedilir ve durum değişmez. Taslak kaybedilemez.
@@ -43,7 +43,7 @@ Satış ve sahip, müşteriye verdikleri teklifi kurum içinde durumlu bir hat o
 ## Acceptance criteria
 
 - [ ] AC-1 — Sahip, müşteriye taslak teklif açar; hat kimliği, başlığı, tutarı ve TASLAK durumunu gösterir.
-- [ ] AC-2 — Boş başlık, sınır dışı tutar, geçmiş geçerlilik veya müşterisiz kayıt reddedilir; teklif oluşmaz; formda alert vardır.
+- [ ] AC-2 — Boş başlık, sınır dışı tutar, kuruş, geçmiş geçerlilik veya müşterisiz kayıt reddedilir; teklif oluşmaz; formda alert vardır. Hat tutarı bin ayracıyla gösterir.
 - [ ] AC-3 — Satış taslak açar ve gönderir. Finans ve görüntüleyici yazamaz; hattı okur; “Yeni teklif” görmez.
 - [ ] AC-4 — Başka kurumun kullanıcısı teklifin başlığını, tutarını ve sürümlerini göremez.
 - [ ] AC-5 — Giriş yapmamış kişi hattı ve oluşturmayı açamaz.
