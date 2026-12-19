@@ -14,6 +14,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
+    public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -76,6 +78,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.ScopeNote).HasMaxLength(500).IsRequired();
             entity.HasIndex(x => new { x.QuoteId, x.Version }).IsUnique();
             entity.HasOne<Quote>().WithMany().HasForeignKey(x => x.QuoteId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<Job>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Number).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.HasIndex(x => new { x.OrganizationId, x.Number }).IsUnique();
+            entity.HasIndex(x => x.QuoteId).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId);
+            entity.HasOne<Quote>().WithMany().HasForeignKey(x => x.QuoteId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<RevenueLine>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Period).HasMaxLength(7).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.HasIndex(x => new { x.JobId, x.Period }).IsUnique();
+            entity.HasOne<Job>().WithMany().HasForeignKey(x => x.JobId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
         });
