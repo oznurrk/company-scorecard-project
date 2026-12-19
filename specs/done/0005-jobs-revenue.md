@@ -1,6 +1,6 @@
 # Spec 0005 — İş ve gelir planı
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done
@@ -41,32 +41,32 @@ Sahip ve satış, kazandıkları teklifi veya doğrudan sözleşmeyi iş olarak 
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Sahip, GÖNDERİLDİ teklifi kazanır; teklif KAZANILDI olur, iş `İŞ-NNN` alır, sözleşme tutarı son sürüm tutarıdır ve açık hattan kalkar. Geçerliliği geçmiş GÖNDERİLDİ teklif de kazanılır.
-- [ ] AC-2 — TASLAK veya REVİZYONDA teklif kazanılamaz; iş oluşmaz; formda alert vardır.
-- [ ] AC-3 — Sahip teklifsiz iş açar; tutar kuralı bozulursa veya müşteri yoksa iş oluşmaz; formda alert vardır. Tutar bin ayracıyla görünür. Başlangıç dönemi boşsa Europe/Istanbul içindeki bu ay kullanılır.
-- [ ] AC-4 — Tek seferlik, N eşit, bitişli aylık ve elle dağıtım satır üretir; toplam sözleşme tutarına eşittir; N eşit ve aylıkta kalan lira son satırdadır. 36 aydan uzun bitişli aylık, aynı dönemi iki kez yazan elle plan ve eşit olmayan toplam reddedilir.
-- [ ] AC-5 — Satış iş açar. Finans ve görüntüleyici yazamaz; listeyi ve planı okur; “Yeni iş” ve “Kazan” görmez.
-- [ ] AC-6 — Başka kurumun kullanıcısı işin tutarını ve gelir planını göremez.
-- [ ] AC-7 — Giriş yapmamış kişi iş listesini ve iş açmayı açamaz.
-- [ ] AC-8 — İş yokken “Henüz iş yok.” durur; sahip “Yeni iş” görür.
-- [ ] AC-9 — İş listesi ve gelir planı yüklenirken loading, hata varken yığınsız alert vardır.
-- [ ] AC-10 — Form boşken Müşteri, Tutar, Başlangıç dönemi ve Dağıtım etiketleri görünür; gönderilirken loading vardır.
-- [ ] AC-11 — Sahip AKTİF işi TAMAMLANDI veya İPTAL yapar; iptalde neden istenmez; satırlar durur. Plan sonradan değişmez.
-- [ ] AC-12 — Müşteri ekranında “Henüz müşteri yok.” durur; teklif hattında “Açık teklif yok.” durur; “İşler” iş listesine geçer.
+- [x] AC-1 — Sahip, GÖNDERİLDİ teklifi kazanır; teklif KAZANILDI olur, iş `İŞ-NNN` alır, sözleşme tutarı son sürüm tutarıdır ve açık hattan kalkar. Geçerliliği geçmiş GÖNDERİLDİ teklif de kazanılır.
+- [x] AC-2 — TASLAK veya REVİZYONDA teklif kazanılamaz; iş oluşmaz; formda alert vardır.
+- [x] AC-3 — Sahip teklifsiz iş açar; tutar kuralı bozulursa veya müşteri yoksa iş oluşmaz; formda alert vardır. Tutar bin ayracıyla görünür. Başlangıç dönemi boşsa Europe/Istanbul içindeki bu ay kullanılır.
+- [x] AC-4 — Tek seferlik, N eşit, bitişli aylık ve elle dağıtım satır üretir; toplam sözleşme tutarına eşittir; N eşit ve aylıkta kalan lira son satırdadır. 36 aydan uzun bitişli aylık, aynı dönemi iki kez yazan elle plan ve eşit olmayan toplam reddedilir.
+- [x] AC-5 — Satış iş açar. Finans ve görüntüleyici yazamaz; listeyi ve planı okur; “Yeni iş” ve “Kazan” görmez.
+- [x] AC-6 — Başka kurumun kullanıcısı işin tutarını ve gelir planını göremez.
+- [x] AC-7 — Giriş yapmamış kişi iş listesini ve iş açmayı açamaz.
+- [x] AC-8 — İş yokken “Henüz iş yok.” durur; sahip “Yeni iş” görür.
+- [x] AC-9 — İş listesi ve gelir planı yüklenirken loading, hata varken yığınsız alert vardır.
+- [x] AC-10 — Form boşken Müşteri, Tutar, Başlangıç dönemi ve Dağıtım etiketleri görünür; gönderilirken loading vardır.
+- [x] AC-11 — Sahip AKTİF işi TAMAMLANDI veya İPTAL yapar; iptalde neden istenmez; satırlar durur. Plan sonradan değişmez.
+- [x] AC-12 — Müşteri ekranında “Henüz müşteri yok.” durur; teklif hattında “Açık teklif yok.” durur; “İşler” iş listesine geçer.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 7 / 0 / 0 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
