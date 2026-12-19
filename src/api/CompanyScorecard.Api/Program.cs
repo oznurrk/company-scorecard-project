@@ -436,6 +436,37 @@ app.MapGet("/api/jobs/{id:guid}/lines", async (
         : Results.Ok(lines);
 });
 
+app.MapPost("/api/jobs/{id:guid}/lines/{period}/collect", async (
+    Guid id,
+    string period,
+    CollectBody body,
+    HttpContext http,
+    JobService jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToLineResult(await jobs.CollectAsync(role, id, period, body.CollectedOn, body.Note, cancellationToken));
+});
+
+app.MapPost("/api/jobs/{id:guid}/lines/{period}/undo", async (
+    Guid id,
+    string period,
+    HttpContext http,
+    JobService jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToLineResult(await jobs.UndoCollectAsync(role, id, period, cancellationToken));
+});
+
 app.MapPost("/api/jobs/{id:guid}/complete", async (
     Guid id,
     HttpContext http,
@@ -491,6 +522,26 @@ static bool TryWriter(HttpContext http, out MemberRole role, out IResult unautho
     }
 
     return Enum.TryParse(http.User.FindFirstValue(ClaimTypes.Role), out role);
+}
+
+static IResult ToLineResult(LineOutcome outcome)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Line is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "İş bulunamadı.");
+    }
+
+    return Results.Ok(outcome.Line);
 }
 
 static IResult ToJobResult(JobOutcome outcome, bool created)
@@ -586,6 +637,8 @@ public sealed record AllocationBody(
             EndPeriod,
             Lines?.Select(line => new AllocationLineInput(line.Period, line.Amount)).ToArray());
 }
+public sealed record CollectBody(string? CollectedOn, string? Note);
+
 public sealed record JobBody(
     Guid? CustomerId,
     string? Amount,
