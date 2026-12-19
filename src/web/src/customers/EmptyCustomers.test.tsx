@@ -17,6 +17,7 @@ describe('EmptyCustomers', () => {
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/hedef/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Teklifler' })).toBeInTheDocument()
   })
 
   it('shows the organization name action only to the owner', () => {

@@ -1,6 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createCustomer, fetchCustomers, updateCustomer, type Customer, type CustomerDraft } from './api/customers'
 import { fetchHealth } from './api/health'
+import {
+  createQuote,
+  fetchQuotes,
+  fetchRevisions,
+  loseQuote,
+  reviseQuote,
+  sendQuote,
+  updateQuote,
+  withdrawQuote,
+  type Quote,
+  type QuoteDraft,
+  type QuoteRevision,
+} from './api/quotes'
 import {
   fetchSession,
   login,
@@ -12,13 +25,14 @@ import {
 } from './api/session'
 import { AuthForm } from './auth/AuthForm'
 import { EmptyCustomers } from './customers/EmptyCustomers'
+import { Pipeline } from './quotes/Pipeline'
 import './styles.css'
 
 export const EMPTY_STATE_TEXT =
   'Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.'
 
 type ScreenState = 'loading' | 'empty' | 'error'
-type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'session-error'
+type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'session-error'
 
 type AppProps = {
   loadHealth?: typeof fetchHealth
@@ -29,6 +43,8 @@ type AppProps = {
   submitRename?: (name: string) => Promise<string | null>
   loadCustomers?: () => Promise<Customer[] | string>
   writeCustomer?: (draft: CustomerDraft, id?: string) => Promise<Customer | string>
+  loadQuotes?: () => Promise<Quote[] | string>
+  writeQuote?: (draft: QuoteDraft) => Promise<Quote | string>
 }
 
 export default function App({
@@ -40,6 +56,8 @@ export default function App({
   submitRename,
   loadCustomers,
   writeCustomer,
+  loadQuotes,
+  writeQuote,
 }: AppProps) {
   const [phase, setPhase] = useState<Phase>('session-loading')
   const [me, setMe] = useState<Me | null>(null)
@@ -49,6 +67,14 @@ export default function App({
   const [customers, setCustomers] = useState<Customer[]>([])
   const [customerState, setCustomerState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [customerError, setCustomerError] = useState<string | null>(null)
+  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [quoteState, setQuoteState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [quoteError, setQuoteError] = useState<string | null>(null)
+  const [revisions, setRevisions] = useState<QuoteRevision[]>([])
+  const [revisionState, setRevisionState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [revisionError, setRevisionError] = useState<string | null>(null)
+  const [revisionQuoteId, setRevisionQuoteId] = useState<string | null>(null)
+  const revisionRequest = useRef(0)
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -133,9 +159,40 @@ export default function App({
     }
   }, [phase, loadCustomers])
 
+  useEffect(() => {
+    if (phase !== 'quotes') {
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      setQuoteState('loading')
+      const listedCustomers = await (loadCustomers ?? fetchCustomers)()
+      const result = await (loadQuotes ?? fetchQuotes)()
+      if (cancelled) {
+        return
+      }
+      if (typeof listedCustomers !== 'string') {
+        setCustomers(listedCustomers)
+      }
+      if (typeof result === 'string') {
+        setQuoteState('error')
+        setQuoteError(result)
+        return
+      }
+      setQuotes(result)
+      setQuoteError(null)
+      setQuoteState('ready')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [phase, loadQuotes, loadCustomers])
+
   return (
-    <main className={phase === 'customers' ? 'shell shell-app' : 'shell'}>
-      {phase !== 'customers' && <h1 className="brand">Şirket Karnesi</h1>}
+    <main className={phase === 'customers' || phase === 'quotes' ? 'shell shell-app' : 'shell'}>
+      {phase !== 'customers' && phase !== 'quotes' && <h1 className="brand">Şirket Karnesi</h1>}
 
       {phase === 'session-loading' && (
         <p className="status" role="status" aria-live="polite">
@@ -224,6 +281,114 @@ export default function App({
               setMe({ ...me, organizationName: name })
             }
             return message
+          }}
+          onOpenQuotes={() => setPhase('quotes')}
+        />
+      )}
+
+      {phase === 'quotes' && me && (
+        <Pipeline
+          me={me}
+          state={quoteState}
+          errorMessage={quoteError}
+          customers={customers}
+          quotes={quotes}
+          revisions={revisions}
+          revisionState={revisionState}
+          revisionError={revisionError}
+          revisionQuoteId={revisionQuoteId}
+          onOpenCustomers={() => setPhase('customers')}
+          onLogout={() => {
+            void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
+              setMe(null)
+              setPhase('shell')
+            })
+          }}
+          onCreate={async (draft) => {
+            const result = await (writeQuote ?? createQuote)(draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed === 'string') {
+              setQuotes((current) => [...current, result])
+            } else {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onUpdate={async (id, draft) => {
+            const result = await updateQuote(id, draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onSend={async (id) => {
+            const result = await sendQuote(id)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onRevise={async (id, amount, scopeNote) => {
+            const result = await reviseQuote(id, amount, scopeNote)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onLose={async (id, reason) => {
+            const result = await loseQuote(id, reason)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onWithdraw={async (id) => {
+            const result = await withdrawQuote(id)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadQuotes ?? fetchQuotes)()
+            if (typeof listed !== 'string') {
+              setQuotes(listed)
+            }
+            return null
+          }}
+          onOpenRevisions={async (id) => {
+            const token = ++revisionRequest.current
+            setRevisionQuoteId(id)
+            setRevisionState('loading')
+            setRevisionError(null)
+            setRevisions([])
+            const listed = await fetchRevisions(id)
+            if (token !== revisionRequest.current) {
+              return
+            }
+            if (typeof listed === 'string') {
+              setRevisionState('error')
+              setRevisionError(listed)
+              return
+            }
+            setRevisions(listed)
+            setRevisionState('ready')
           }}
         />
       )}

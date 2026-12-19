@@ -12,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +49,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Contact).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Tags).IsRequired();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<Quote>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Number).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.OwnerName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.LossReason).HasMaxLength(32);
+            entity.Property(x => x.DraftAmount).HasColumnType("numeric");
+            entity.Property(x => x.DraftScopeNote).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.OrganizationId, x.Number }).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<QuoteRevision>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.Property(x => x.ScopeNote).HasMaxLength(500).IsRequired();
+            entity.HasIndex(x => new { x.QuoteId, x.Version }).IsUnique();
+            entity.HasOne<Quote>().WithMany().HasForeignKey(x => x.QuoteId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
         });

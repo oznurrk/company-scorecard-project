@@ -10,6 +10,7 @@ type EmptyCustomersProps = {
   onLogout: () => void
   onRename?: (name: string) => Promise<string | null>
   onSave?: (draft: CustomerDraft, id?: string) => Promise<string | null>
+  onOpenQuotes?: () => void
 }
 
 type Editing = {
@@ -27,6 +28,7 @@ export function EmptyCustomers({
   onLogout,
   onRename,
   onSave,
+  onOpenQuotes,
 }: EmptyCustomersProps) {
   const [orgName, setOrgName] = useState(me.organizationName ?? '')
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -47,6 +49,9 @@ export function EmptyCustomers({
       <aside className="sidebar">
         <p className="brand-mark">Şirket Karnesi</p>
         <p className="nav-current">Müşteriler</p>
+        <button type="button" className="link" onClick={() => onOpenQuotes?.()}>
+          Teklifler
+        </button>
       </aside>
       <div className="customers-main">
         <header className="topbar">

@@ -35,6 +35,21 @@ public sealed class CustomerService(AppDbContext db)
             .ToArray();
     }
 
+    public async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.Customers.AnyAsync(customer => customer.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesByIdAsync(CancellationToken cancellationToken)
+    {
+        var rows = await db.Customers.ToListAsync(cancellationToken);
+        return rows.ToDictionary(row => row.Id, row => row.Name);
+    }
+
+    public async Task<string?> NameAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var row = await db.Customers.SingleOrDefaultAsync(customer => customer.Id == id, cancellationToken);
+        return row?.Name;
+    }
+
     public async Task<CustomerOutcome> CreateAsync(
         MemberRole role,
         Guid organizationId,

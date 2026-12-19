@@ -63,6 +63,7 @@ describe('App shell', () => {
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => (signedIn ? { state: 'ready', me: owner } : { state: 'anonymous' })}
         loadCustomers={async () => []}
+        loadQuotes={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -88,6 +89,7 @@ describe('App shell', () => {
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => []}
+        loadQuotes={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -106,6 +108,7 @@ describe('App shell', () => {
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        loadQuotes={async () => []}
         writeCustomer={async (draft) => {
           const saved = {
             id: '1',
@@ -140,6 +143,7 @@ describe('App shell', () => {
         loadHealth={async () => ({ ok: true })}
         loadSession={async () => ({ state: 'ready', me: owner })}
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
+        loadQuotes={async () => []}
         writeCustomer={async (draft, id) => {
           const saved = {
             id: id ?? '1',
@@ -162,5 +166,25 @@ describe('App shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Yeni Unvan' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Eski' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the customer screen and opens the pipeline from Teklifler', async () => {
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => []}
+        loadQuotes={async () => []}
+      />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Henüz müşteri yok.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
+    expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifler' }))
+
+    expect(await screen.findByRole('heading', { name: 'Önce müşteri ekleyin.' })).toBeInTheDocument()
+    expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
   })
 })
