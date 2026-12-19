@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App, { EMPTY_STATE_TEXT } from './App'
 import type { Me, SessionResult } from './api/session'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const anonymous = async (): Promise<SessionResult> => ({ state: 'anonymous' })
 
@@ -210,5 +213,100 @@ describe('App shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'İşler' }))
     expect(await screen.findByRole('heading', { name: 'Henüz iş yok.' })).toBeInTheDocument()
+  })
+
+  it('keeps the newly selected job lines when collect finishes after the switch', async () => {
+    const jobs = [
+      {
+        id: 'j1',
+        customerId: 'c1',
+        quoteId: null,
+        quoteNumber: null,
+        number: 'İŞ-001',
+        customerName: 'Ada Ltd',
+        amount: '1000',
+        status: 'AKTİF',
+      },
+      {
+        id: 'j2',
+        customerId: 'c1',
+        quoteId: null,
+        quoteNumber: null,
+        number: 'İŞ-002',
+        customerName: 'Ada Ltd',
+        amount: '2000',
+        status: 'AKTİF',
+      },
+    ]
+    let releaseCollect!: () => void
+    const collectPending = new Promise<void>((resolve) => {
+      releaseCollect = resolve
+    })
+    let releaseSecondPlan!: () => void
+    const secondPlanPending = new Promise<void>((resolve) => {
+      releaseSecondPlan = resolve
+    })
+    let collectFinished = false
+
+    vi.stubGlobal('fetch', async (input: RequestInfo) => {
+      const url = String(input)
+      if (url === '/api/jobs/j1/lines') {
+        return new Response(
+          JSON.stringify([{ period: '2026-12', amount: '1000', status: 'BEKLIYOR', overdue: false }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url === '/api/jobs/j2/lines') {
+        await secondPlanPending
+        return new Response(
+          JSON.stringify([{ period: '2026-11', amount: '2000', status: 'BEKLIYOR', overdue: true }]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url === '/api/jobs/j1/lines/2026-12/collect') {
+        await collectPending
+        collectFinished = true
+        return new Response(
+          JSON.stringify({
+            period: '2026-12',
+            amount: '1000',
+            status: 'TAHSIL_EDILDI',
+            collectedOn: '2026-12-19',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response('missing', { status: 404 })
+    })
+
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
+        loadQuotes={async () => []}
+        loadJobs={async () => jobs}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'İşler' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'İŞ-001' }))
+    expect(await screen.findByText(/2026-12/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tahsil et' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tahsilatı kaydet' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Gönderiliyor…')
+
+    fireEvent.click(screen.getByRole('button', { name: 'İŞ-002' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Yükleniyor…')
+
+    releaseCollect()
+    await waitFor(() => expect(collectFinished).toBe(true))
+    await expect(screen.findByText(/2026-12/, undefined, { timeout: 400 })).rejects.toThrow()
+    expect(screen.getByRole('status')).toHaveTextContent('Yükleniyor…')
+
+    releaseSecondPlan()
+    expect(await screen.findByText(/2026-11/)).toBeInTheDocument()
+    expect(screen.queryByText(/2026-12/)).not.toBeInTheDocument()
   })
 })
