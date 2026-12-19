@@ -331,7 +331,7 @@ public class JobEndpointTests
             $"/api/jobs/{completed}/lines/2026-12/collect",
             new { collectedOn = "2026-12-19", note = "tamam" })).StatusCode);
 
-        factory.Clock.Now = new DateTimeOffset(2026, 12, 19, 22, 0, 0, TimeSpan.Zero);
+        factory.Clock.Now = DateTimeOffset.Parse("2026-12-19T22:00:00Z");
         var overnight = await CreateJobAsync(client, customerId, "1100", OneShot("2026-12"));
         var overnightCollect = await client.PostAsJsonAsync(
             $"/api/jobs/{overnight}/lines/2026-12/collect",
