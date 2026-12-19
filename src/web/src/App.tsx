@@ -71,6 +71,8 @@ export default function App({
   const [quoteState, setQuoteState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [revisions, setRevisions] = useState<QuoteRevision[]>([])
+  const [revisionState, setRevisionState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [revisionError, setRevisionError] = useState<string | null>(null)
 
   function applySession(result: SessionResult) {
     if (result.state === 'ready') {
@@ -290,6 +292,8 @@ export default function App({
           customers={customers}
           quotes={quotes}
           revisions={revisions}
+          revisionState={revisionState}
+          revisionError={revisionError}
           onOpenCustomers={() => setPhase('customers')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
@@ -366,8 +370,17 @@ export default function App({
             return null
           }}
           onOpenRevisions={async (id) => {
+            setRevisionState('loading')
+            setRevisionError(null)
+            setRevisions([])
             const listed = await fetchRevisions(id)
-            setRevisions(typeof listed === 'string' ? [] : listed)
+            if (typeof listed === 'string') {
+              setRevisionState('error')
+              setRevisionError(listed)
+              return
+            }
+            setRevisions(listed)
+            setRevisionState('ready')
           }}
         />
       )}

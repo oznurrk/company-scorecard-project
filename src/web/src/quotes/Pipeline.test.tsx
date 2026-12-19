@@ -140,6 +140,7 @@ describe('Pipeline', () => {
           { version: 0, amount: '1000', scopeNote: '', current: false },
           { version: 1, amount: '1800', scopeNote: 'ek', current: true },
         ]}
+        revisionState="ready"
         onOpenCustomers={() => undefined}
         onLogout={() => undefined}
       />,
@@ -171,6 +172,36 @@ describe('Pipeline', () => {
         onLogout={() => undefined}
       />,
     )
+    expect(screen.getByRole('alert')).toHaveTextContent('Teklif listesi alınamadı.')
+    expect(screen.queryByText(/at \w+/)).not.toBeInTheDocument()
+  })
+
+  it('shows revision loading and a stack-free revision error', () => {
+    const { rerender } = render(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        revisionState="loading"
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cephe' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Yükleniyor…')
+
+    rerender(
+      <Pipeline
+        me={me('Owner')}
+        customers={[customer]}
+        quotes={[{ ...draft, status: 'GÖNDERİLDİ' }]}
+        revisionState="error"
+        revisionError="Teklif listesi alınamadı."
+        onOpenCustomers={() => undefined}
+        onLogout={() => undefined}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cephe' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Teklif listesi alınamadı.')
     expect(screen.queryByText(/at \w+/)).not.toBeInTheDocument()
   })
