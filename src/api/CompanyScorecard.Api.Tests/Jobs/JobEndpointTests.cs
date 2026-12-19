@@ -362,7 +362,10 @@ public class JobEndpointTests
         await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-12-20", note = "" });
         await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-02-31", note = "" });
         await AssertCollectRejected(client, jobId, "2026-12", new { collectedOn = "2026-12-19", note = new string('b', 201) });
-        Assert.Equal("BEKLIYOR", (await CollectionLinesAsync(client, jobId))[0].Status);
+        var rejected = (await CollectionLinesAsync(client, jobId))[0];
+        Assert.Equal("BEKLIYOR", rejected.Status);
+        Assert.Null(rejected.CollectedOn);
+        Assert.Null(rejected.Note);
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
             $"/api/jobs/{jobId}/lines/2026-12/collect",
