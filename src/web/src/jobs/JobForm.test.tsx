@@ -28,6 +28,10 @@ describe('JobForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'İşi kaydet' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Tutar 1 ile 999999999 arasında olmalı.')
 
+    fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '10.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'İşi kaydet' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tutar 1 ile 999999999 arasında olmalı.')
+
     rerender(<JobForm customers={[]} onSubmit={async () => null} />)
     fireEvent.change(screen.getByLabelText('Tutar'), { target: { value: '1000' } })
     fireEvent.click(screen.getByRole('button', { name: 'İşi kaydet' }))

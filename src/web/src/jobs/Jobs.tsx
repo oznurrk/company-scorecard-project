@@ -319,10 +319,19 @@ function isWholeAmount(amount: string): boolean {
   if (raw.includes(',')) {
     return false
   }
-  const digits = raw.replace(/\./g, '')
-  if (!/^\d+$/.test(digits)) {
+  const digits = raw.includes('.') ? raw.split('.') : [raw]
+  if (raw.includes('.')) {
+    if (digits.length < 2 || digits[0].length === 0 || digits[0].length > 3) {
+      return false
+    }
+    if (digits.slice(1).some((part) => part.length !== 3 || !/^\d+$/.test(part))) {
+      return false
+    }
+  }
+  const joined = digits.join('')
+  if (!/^\d+$/.test(joined)) {
     return false
   }
-  const value = Number(digits)
+  const value = Number(joined)
   return value >= 1 && value <= 999999999
 }
