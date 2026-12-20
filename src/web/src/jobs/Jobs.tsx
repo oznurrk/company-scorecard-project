@@ -16,6 +16,7 @@ type JobsProps = {
   lineJobId?: string | null
   onOpenCustomers: () => void
   onOpenQuotes: () => void
+  onOpenExpenses?: () => void
   onLogout: () => void
   onCreate?: (draft: JobDraft) => Promise<string | null>
   onComplete?: (id: string) => Promise<string | null>
@@ -37,6 +38,7 @@ export function Jobs({
   lineJobId = null,
   onOpenCustomers,
   onOpenQuotes,
+  onOpenExpenses,
   onLogout,
   onCreate,
   onComplete,
@@ -70,6 +72,9 @@ export function Jobs({
           Teklifler
         </button>
         <p className="nav-current">İşler</p>
+        <button type="button" className="link" onClick={() => onOpenExpenses?.()}>
+          Giderler
+        </button>
       </aside>
       <div className="customers-main">
         <header className="topbar">

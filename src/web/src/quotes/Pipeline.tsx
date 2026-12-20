@@ -22,6 +22,7 @@ type PipelineProps = {
   revisionQuoteId?: string | null
   onOpenCustomers: () => void
   onOpenJobs?: () => void
+  onOpenExpenses?: () => void
   onLogout: () => void
   onCreate?: (draft: QuoteDraft) => Promise<string | null>
   onUpdate?: (id: string, draft: QuoteDraft) => Promise<string | null>
@@ -45,6 +46,7 @@ export function Pipeline({
   revisionQuoteId = null,
   onOpenCustomers,
   onOpenJobs,
+  onOpenExpenses,
   onLogout,
   onCreate,
   onUpdate,
@@ -79,6 +81,9 @@ export function Pipeline({
         <p className="nav-current">Teklifler</p>
         <button type="button" className="link" onClick={() => onOpenJobs?.()}>
           İşler
+        </button>
+        <button type="button" className="link" onClick={() => onOpenExpenses?.()}>
+          Giderler
         </button>
       </aside>
       <div className="customers-main">

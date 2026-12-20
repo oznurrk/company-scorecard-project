@@ -16,6 +16,13 @@ import {
   type QuoteRevision,
 } from './api/quotes'
 import {
+  createExpense,
+  fetchExpenses,
+  updateExpense,
+  type Expense,
+  type ExpenseDraft,
+} from './api/expenses'
+import {
   cancelJob,
   collectLine,
   completeJob,
@@ -39,6 +46,7 @@ import {
 } from './api/session'
 import { AuthForm } from './auth/AuthForm'
 import { EmptyCustomers } from './customers/EmptyCustomers'
+import { Expenses } from './expenses/Expenses'
 import { Jobs } from './jobs/Jobs'
 import { Pipeline } from './quotes/Pipeline'
 import './styles.css'
@@ -47,7 +55,7 @@ export const EMPTY_STATE_TEXT =
   'Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.'
 
 type ScreenState = 'loading' | 'empty' | 'error'
-type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'jobs' | 'session-error'
+type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'jobs' | 'expenses' | 'session-error'
 
 type AppProps = {
   loadHealth?: typeof fetchHealth
@@ -61,6 +69,7 @@ type AppProps = {
   loadQuotes?: () => Promise<Quote[] | string>
   writeQuote?: (draft: QuoteDraft) => Promise<Quote | string>
   loadJobs?: () => Promise<Job[] | string>
+  loadExpenses?: () => Promise<Expense[] | string>
 }
 
 export default function App({
@@ -75,6 +84,7 @@ export default function App({
   loadQuotes,
   writeQuote,
   loadJobs,
+  loadExpenses,
 }: AppProps) {
   const [phase, setPhase] = useState<Phase>('session-loading')
   const [me, setMe] = useState<Me | null>(null)
@@ -101,6 +111,9 @@ export default function App({
   const [lineJobId, setLineJobId] = useState<string | null>(null)
   const lineRequest = useRef(0)
   const lineJobIdRef = useRef<string | null>(null)
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [expenseState, setExpenseState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [expenseError, setExpenseError] = useState<string | null>(null)
 
   async function refreshOpenJobLines(jobId: string) {
     if (lineJobIdRef.current !== jobId) {
@@ -266,9 +279,36 @@ export default function App({
     }
   }, [phase, loadJobs, loadCustomers])
 
+  useEffect(() => {
+    if (phase !== 'expenses') {
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      setExpenseState('loading')
+      const result = await (loadExpenses ?? fetchExpenses)()
+      if (cancelled) {
+        return
+      }
+      if (typeof result === 'string') {
+        setExpenseState('error')
+        setExpenseError(result)
+        return
+      }
+      setExpenses(result)
+      setExpenseError(null)
+      setExpenseState('ready')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [phase, loadExpenses])
+
   return (
-    <main className={phase === 'customers' || phase === 'quotes' || phase === 'jobs' ? 'shell shell-app' : 'shell'}>
-      {phase !== 'customers' && phase !== 'quotes' && phase !== 'jobs' && <h1 className="brand">Şirket Karnesi</h1>}
+    <main className={phase === 'customers' || phase === 'quotes' || phase === 'jobs' || phase === 'expenses' ? 'shell shell-app' : 'shell'}>
+      {phase !== 'customers' && phase !== 'quotes' && phase !== 'jobs' && phase !== 'expenses' && <h1 className="brand">Şirket Karnesi</h1>}
 
       {phase === 'session-loading' && (
         <p className="status" role="status" aria-live="polite">
@@ -360,6 +400,7 @@ export default function App({
           }}
           onOpenQuotes={() => setPhase('quotes')}
           onOpenJobs={() => setPhase('jobs')}
+          onOpenExpenses={() => setPhase('expenses')}
         />
       )}
 
@@ -376,6 +417,7 @@ export default function App({
           revisionQuoteId={revisionQuoteId}
           onOpenCustomers={() => setPhase('customers')}
           onOpenJobs={() => setPhase('jobs')}
+          onOpenExpenses={() => setPhase('expenses')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -495,6 +537,7 @@ export default function App({
           lineJobId={lineJobId}
           onOpenCustomers={() => setPhase('customers')}
           onOpenQuotes={() => setPhase('quotes')}
+          onOpenExpenses={() => setPhase('expenses')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -568,6 +611,50 @@ export default function App({
               return result
             }
             return refreshOpenJobLines(jobId)
+          }}
+        />
+      )}
+
+      {phase === 'expenses' && me && (
+        <Expenses
+          me={me}
+          state={expenseState}
+          errorMessage={expenseError}
+          expenses={expenses}
+          onOpenCustomers={() => setPhase('customers')}
+          onOpenQuotes={() => setPhase('quotes')}
+          onOpenJobs={() => setPhase('jobs')}
+          onLogout={() => {
+            void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
+              setMe(null)
+              setPhase('shell')
+            })
+          }}
+          onCreate={async (draft: ExpenseDraft) => {
+            const result = await createExpense(draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadExpenses ?? fetchExpenses)()
+            if (typeof listed === 'string') {
+              setExpenses((current) => [result, ...current])
+            } else {
+              setExpenses(listed)
+            }
+            return null
+          }}
+          onUpdate={async (id, draft) => {
+            const result = await updateExpense(id, draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadExpenses ?? fetchExpenses)()
+            if (typeof listed === 'string') {
+              setExpenses((current) => current.map((item) => (item.id === id ? result : item)))
+            } else {
+              setExpenses(listed)
+            }
+            return null
           }}
         />
       )}
