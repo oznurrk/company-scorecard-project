@@ -15,7 +15,9 @@ describe('EmptyCustomers', () => {
 
     expect(screen.getByRole('heading', { name: 'Henüz müşteri yok.' })).toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/hedef/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/kahraman/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/hedef→gerçekleşme/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hedefler' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Teklifler' })).toBeInTheDocument()
   })

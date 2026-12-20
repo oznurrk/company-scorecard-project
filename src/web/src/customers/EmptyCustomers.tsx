@@ -13,6 +13,7 @@ type EmptyCustomersProps = {
   onOpenQuotes?: () => void
   onOpenJobs?: () => void
   onOpenExpenses?: () => void
+  onOpenTargets?: () => void
 }
 
 type Editing = {
@@ -33,6 +34,7 @@ export function EmptyCustomers({
   onOpenQuotes,
   onOpenJobs,
   onOpenExpenses,
+  onOpenTargets,
 }: EmptyCustomersProps) {
   const [orgName, setOrgName] = useState(me.organizationName ?? '')
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -61,6 +63,9 @@ export function EmptyCustomers({
         </button>
         <button type="button" className="link" onClick={() => onOpenExpenses?.()}>
           Giderler
+        </button>
+        <button type="button" className="link" onClick={() => onOpenTargets?.()}>
+          Hedefler
         </button>
       </aside>
       <div className="customers-main">

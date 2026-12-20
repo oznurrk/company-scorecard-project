@@ -69,6 +69,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -84,7 +85,9 @@ describe('App shell', () => {
     expect(await screen.findByRole('heading', { name: 'Henüz müşteri yok.' })).toBeInTheDocument()
     expect(screen.queryByText(EMPTY_STATE_TEXT)).not.toBeInTheDocument()
     expect(screen.queryByText(/teklif hattı/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/hedef/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hedefler' })).toBeInTheDocument()
+    expect(screen.queryByText(/kahraman/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/hedef→gerçekleşme/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Yeni müşteri' })).toBeInTheDocument()
   })
 
@@ -97,6 +100,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -118,6 +122,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
         writeCustomer={async (draft) => {
           const saved = {
             id: '1',
@@ -155,6 +160,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
         writeCustomer={async (draft, id) => {
           const saved = {
             id: id ?? '1',
@@ -188,6 +194,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
       />,
     )
 
@@ -210,6 +217,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
       />,
     )
 
@@ -230,6 +238,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
       />,
     )
 
@@ -244,6 +253,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => []}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
       />,
     )
 
@@ -256,6 +266,11 @@ describe('App shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Giderler' }))
     expect(await screen.findByRole('heading', { name: 'Henüz gider yok.' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hedefler' }))
+    expect(await screen.findByRole('heading', { name: 'Henüz hedef yok.' })).toBeInTheDocument()
+    expect(screen.queryByText(/kahraman/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/hedef→gerçekleşme/i)).not.toBeInTheDocument()
   })
 
   it('keeps the newly selected job lines when collect finishes after the switch', async () => {
@@ -330,6 +345,7 @@ describe('App shell', () => {
         loadQuotes={async () => []}
         loadJobs={async () => jobs}
         loadExpenses={async () => []}
+        loadTargets={async () => []}
       />,
     )
 
