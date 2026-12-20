@@ -4,6 +4,7 @@ using CompanyScorecard.Api.Data.Entities;
 using CompanyScorecard.Api.Data.Seed;
 using CompanyScorecard.Api.Health;
 using CompanyScorecard.Api.Modules.Customers;
+using CompanyScorecard.Api.Modules.Expenses;
 using CompanyScorecard.Api.Modules.Identity;
 using CompanyScorecard.Api.Modules.Jobs;
 using CompanyScorecard.Api.Modules.Quotes;
@@ -37,6 +38,7 @@ builder.Services.AddScoped<CustomerService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<QuoteService>();
+builder.Services.AddScoped<ExpenseService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -495,6 +497,48 @@ app.MapPost("/api/jobs/{id:guid}/cancel", async (
     return ToJobResult(await jobs.CancelAsync(role, id, cancellationToken), created: false);
 });
 
+app.MapGet("/api/expenses", async (HttpContext http, ExpenseService expenses, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(await expenses.ListAsync(cancellationToken));
+});
+
+app.MapPost("/api/expenses", async (
+    ExpenseBody body,
+    HttpContext http,
+    ExpenseService expenses,
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToExpenseResult(
+        await expenses.CreateAsync(role, db.CurrentOrganizationId, body.Date, body.Category, body.Amount, cancellationToken),
+        created: true);
+});
+
+app.MapPost("/api/expenses/{id:guid}", async (
+    Guid id,
+    ExpenseBody body,
+    HttpContext http,
+    ExpenseService expenses,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToExpenseResult(await expenses.UpdateAsync(role, id, body.Date, body.Category, body.Amount, cancellationToken), created: false);
+});
+
 var shouldSeed = app.Environment.IsDevelopment()
     && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -542,6 +586,28 @@ static IResult ToLineResult(LineOutcome outcome)
     }
 
     return Results.Ok(outcome.Line);
+}
+
+static IResult ToExpenseResult(ExpenseOutcome outcome, bool created)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Expense is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Gider bulunamadı.");
+    }
+
+    return created
+        ? Results.Created($"/api/expenses/{outcome.Expense.Id}", outcome.Expense)
+        : Results.Ok(outcome.Expense);
 }
 
 static IResult ToJobResult(JobOutcome outcome, bool created)
@@ -637,6 +703,8 @@ public sealed record AllocationBody(
             EndPeriod,
             Lines?.Select(line => new AllocationLineInput(line.Period, line.Amount)).ToArray());
 }
+public sealed record ExpenseBody(string? Date, string? Category, string? Amount);
+
 public sealed record CollectBody(string? CollectedOn, string? Note);
 
 public sealed record JobBody(
