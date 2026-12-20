@@ -12,6 +12,7 @@ type EmptyCustomersProps = {
   onSave?: (draft: CustomerDraft, id?: string) => Promise<string | null>
   onOpenQuotes?: () => void
   onOpenJobs?: () => void
+  onOpenExpenses?: () => void
 }
 
 type Editing = {
@@ -31,6 +32,7 @@ export function EmptyCustomers({
   onSave,
   onOpenQuotes,
   onOpenJobs,
+  onOpenExpenses,
 }: EmptyCustomersProps) {
   const [orgName, setOrgName] = useState(me.organizationName ?? '')
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -56,6 +58,9 @@ export function EmptyCustomers({
         </button>
         <button type="button" className="link" onClick={() => onOpenJobs?.()}>
           İşler
+        </button>
+        <button type="button" className="link" onClick={() => onOpenExpenses?.()}>
+          Giderler
         </button>
       </aside>
       <div className="customers-main">
