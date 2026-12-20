@@ -1,6 +1,6 @@
 # Spec 0007 — Gider
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
 - Self-critique: done
@@ -36,30 +36,30 @@ Sahip ve finans, kurumun tek seferlik giderini tarih, kategori ve tutarla kaydet
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Sahip gider oluşturur; liste tarih, kategori ve bin ayraçlı tutarı gösterir; “Henüz gider yok.” kalkar. Boş tarih Europe/Istanbul bugününü yazar. `2026-12-19T22:00:00Z` iken boş tarih 2026-12-20 yazar. Geçmiş ve gelecek tarih kabul edilir. Aynı günde ikinci gider açılır. 1 ve 999999999 kabul edilir. Form not alanı taşımaz.
-- [ ] AC-2 — 0, kuruş, 1000000000, geçersiz takvim günü veya listede olmayan kategori reddedilir; satır eklenmez; formda alert vardır. Bin ayraçlı tutar kabul edilir.
-- [ ] AC-3 — Sahip tarihin, kategorinin veya tutarın birini değiştirir; liste yeni değeri gösterir. Geçersiz düzeltmede alert vardır; listedeki eski değer durur. Silme eylemi yoktur. Aynı tarihte en son oluşturulan üsttedir.
-- [ ] AC-4 — Finans gider oluşturur ve düzeltir. Satış ve görüntüleyici yazamaz; listeyi okur; “Yeni gider” görmez.
-- [ ] AC-5 — Başka kurumun kullanıcısı giderin tarihini, kategorisini ve tutarını göremez.
-- [ ] AC-6 — Giriş yapmamış kişi listeyi ve oluşturmayı açamaz.
-- [ ] AC-7 — Gider yokken “Henüz gider yok.” durur; sahip “Yeni gider” görür.
-- [ ] AC-8 — Liste yüklenirken loading, hata varken yığınsız alert vardır.
-- [ ] AC-9 — Form boşken Tarih, Kategori ve Tutar etiketleri görünür; gönderilirken loading vardır.
-- [ ] AC-10 — “Henüz müşteri yok.”, “Açık teklif yok.” ve “Henüz iş yok.” durur; “Giderler” gider listesine geçer.
+- [x] AC-1 — Sahip gider oluşturur; liste tarih, kategori ve bin ayraçlı tutarı gösterir; “Henüz gider yok.” kalkar. Boş tarih Europe/Istanbul bugününü yazar. `2026-12-19T22:00:00Z` iken boş tarih 2026-12-20 yazar. Geçmiş ve gelecek tarih kabul edilir. Aynı günde ikinci gider açılır. 1 ve 999999999 kabul edilir. Form not alanı taşımaz.
+- [x] AC-2 — 0, kuruş, 1000000000, geçersiz takvim günü veya listede olmayan kategori reddedilir; satır eklenmez; formda alert vardır. Bin ayraçlı tutar kabul edilir.
+- [x] AC-3 — Sahip tarihin, kategorinin veya tutarın birini değiştirir; liste yeni değeri gösterir. Geçersiz düzeltmede alert vardır; listedeki eski değer durur. Silme eylemi yoktur. Aynı tarihte en son oluşturulan üsttedir.
+- [x] AC-4 — Finans gider oluşturur ve düzeltir. Satış ve görüntüleyici yazamaz; listeyi okur; “Yeni gider” görmez.
+- [x] AC-5 — Başka kurumun kullanıcısı giderin tarihini, kategorisini ve tutarını göremez.
+- [x] AC-6 — Giriş yapmamış kişi listeyi ve oluşturmayı açamaz.
+- [x] AC-7 — Gider yokken “Henüz gider yok.” durur; sahip “Yeni gider” görür.
+- [x] AC-8 — Liste yüklenirken loading, hata varken yığınsız alert vardır.
+- [x] AC-9 — Form boşken Tarih, Kategori ve Tutar etiketleri görünür; gönderilirken loading vardır.
+- [x] AC-10 — “Henüz müşteri yok.”, “Açık teklif yok.” ve “Henüz iş yok.” durur; “Giderler” gider listesine geçer.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 0 |
+| Review findings: real / noise / deferred | 0 / 2 / 0 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
