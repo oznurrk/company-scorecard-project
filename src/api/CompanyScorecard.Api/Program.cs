@@ -8,6 +8,7 @@ using CompanyScorecard.Api.Modules.Expenses;
 using CompanyScorecard.Api.Modules.Identity;
 using CompanyScorecard.Api.Modules.Jobs;
 using CompanyScorecard.Api.Modules.Quotes;
+using CompanyScorecard.Api.Modules.Targets;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -39,6 +40,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddScoped<ExpenseService>();
+builder.Services.AddScoped<TargetService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -539,6 +541,81 @@ app.MapPost("/api/expenses/{id:guid}", async (
     return ToExpenseResult(await expenses.UpdateAsync(role, id, body.Date, body.Category, body.Amount, cancellationToken), created: false);
 });
 
+app.MapGet("/api/targets", async (HttpContext http, TargetService targets, CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    return Results.Ok(await targets.ListAsync(cancellationToken));
+});
+
+app.MapGet("/api/targets/{id:guid}/history", async (
+    Guid id,
+    HttpContext http,
+    TargetService targets,
+    CancellationToken cancellationToken) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true)
+    {
+        return AuthResults.Problem(StatusCodes.Status401Unauthorized, "AUTH_FAILED", "Oturum gerekli.");
+    }
+
+    var outcome = await targets.HistoryAsync(id, cancellationToken);
+    if (outcome.Changes is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Hedef bulunamadı.");
+    }
+
+    return Results.Ok(outcome.Changes);
+});
+
+app.MapPost("/api/targets", async (
+    TargetBody body,
+    HttpContext http,
+    TargetService targets,
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToTargetResult(
+        await targets.CreateAsync(
+            role,
+            db.CurrentOrganizationId,
+            http.User.FindFirstValue(ClaimTypes.Name) ?? "",
+            body.Period,
+            body.Amount,
+            cancellationToken),
+        created: true);
+});
+
+app.MapPost("/api/targets/{id:guid}", async (
+    Guid id,
+    TargetAmountBody body,
+    HttpContext http,
+    TargetService targets,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryWriter(http, out var role, out var unauthorized))
+    {
+        return unauthorized;
+    }
+
+    return ToTargetResult(
+        await targets.UpdateAsync(
+            role,
+            id,
+            http.User.FindFirstValue(ClaimTypes.Name) ?? "",
+            body.Amount,
+            cancellationToken),
+        created: false);
+});
+
 var shouldSeed = app.Environment.IsDevelopment()
     && string.Equals(app.Configuration["Seed:Demo"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -586,6 +663,28 @@ static IResult ToLineResult(LineOutcome outcome)
     }
 
     return Results.Ok(outcome.Line);
+}
+
+static IResult ToTargetResult(TargetOutcome outcome, bool created)
+{
+    if (outcome.Failure is not null)
+    {
+        return AuthResults.Problem(outcome.Failure.Status, outcome.Failure.Code, outcome.Failure.Title);
+    }
+
+    if (outcome.Status == StatusCodes.Status403Forbidden)
+    {
+        return AuthResults.Problem(StatusCodes.Status403Forbidden, "FORBIDDEN", "Bu işlem için yetkiniz yok.");
+    }
+
+    if (outcome.Target is null)
+    {
+        return AuthResults.Problem(StatusCodes.Status404NotFound, "NOT_FOUND", "Hedef bulunamadı.");
+    }
+
+    return created
+        ? Results.Created($"/api/targets/{outcome.Target.Id}", outcome.Target)
+        : Results.Ok(outcome.Target);
 }
 
 static IResult ToExpenseResult(ExpenseOutcome outcome, bool created)
@@ -704,6 +803,10 @@ public sealed record AllocationBody(
             Lines?.Select(line => new AllocationLineInput(line.Period, line.Amount)).ToArray());
 }
 public sealed record ExpenseBody(string? Date, string? Category, string? Amount);
+
+public sealed record TargetBody(string? Period, string? Amount);
+
+public sealed record TargetAmountBody(string? Amount);
 
 public sealed record CollectBody(string? CollectedOn, string? Note);
 
