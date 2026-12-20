@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
+    public DbSet<Expense> Expenses => Set<Expense>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,6 +107,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Note).HasMaxLength(200);
             entity.HasIndex(x => new { x.JobId, x.Period }).IsUnique();
             entity.HasOne<Job>().WithMany().HasForeignKey(x => x.JobId);
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Category).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Amount).HasColumnType("numeric");
             entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
         });

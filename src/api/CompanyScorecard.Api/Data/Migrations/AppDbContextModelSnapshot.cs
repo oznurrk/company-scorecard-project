@@ -80,6 +80,36 @@ namespace CompanyScorecard.Api.Data.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("Expenses");
+                });
+
             modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -310,6 +340,15 @@ namespace CompanyScorecard.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Customer", b =>
+                {
+                    b.HasOne("CompanyScorecard.Api.Data.Entities.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CompanyScorecard.Api.Data.Entities.Expense", b =>
                 {
                     b.HasOne("CompanyScorecard.Api.Data.Entities.Organization", null)
                         .WithMany()
