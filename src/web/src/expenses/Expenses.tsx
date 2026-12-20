@@ -11,6 +11,7 @@ type ExpensesProps = {
   onOpenCustomers: () => void
   onOpenQuotes: () => void
   onOpenJobs: () => void
+  onOpenTargets?: () => void
   onLogout: () => void
   onCreate?: (draft: ExpenseDraft) => Promise<string | null>
   onUpdate?: (id: string, draft: ExpenseDraft) => Promise<string | null>
@@ -24,6 +25,7 @@ export function Expenses({
   onOpenCustomers,
   onOpenQuotes,
   onOpenJobs,
+  onOpenTargets,
   onLogout,
   onCreate,
   onUpdate,
@@ -46,6 +48,9 @@ export function Expenses({
           İşler
         </button>
         <p className="nav-current">Giderler</p>
+        <button type="button" className="link" onClick={() => onOpenTargets?.()}>
+          Hedefler
+        </button>
       </aside>
       <div className="customers-main">
         <header className="topbar">

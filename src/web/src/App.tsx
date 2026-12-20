@@ -23,6 +23,15 @@ import {
   type ExpenseDraft,
 } from './api/expenses'
 import {
+  createTarget,
+  fetchTargetHistory,
+  fetchTargets,
+  updateTarget,
+  type Target,
+  type TargetChange,
+  type TargetDraft,
+} from './api/targets'
+import {
   cancelJob,
   collectLine,
   completeJob,
@@ -49,13 +58,23 @@ import { EmptyCustomers } from './customers/EmptyCustomers'
 import { Expenses } from './expenses/Expenses'
 import { Jobs } from './jobs/Jobs'
 import { Pipeline } from './quotes/Pipeline'
+import { Targets } from './targets/Targets'
 import './styles.css'
 
 export const EMPTY_STATE_TEXT =
   'Henüz veri yok. Karne, teklifler ve hedefler burada görünecek.'
 
 type ScreenState = 'loading' | 'empty' | 'error'
-type Phase = 'session-loading' | 'shell' | 'auth' | 'customers' | 'quotes' | 'jobs' | 'expenses' | 'session-error'
+type Phase =
+  | 'session-loading'
+  | 'shell'
+  | 'auth'
+  | 'customers'
+  | 'quotes'
+  | 'jobs'
+  | 'expenses'
+  | 'targets'
+  | 'session-error'
 
 type AppProps = {
   loadHealth?: typeof fetchHealth
@@ -70,6 +89,7 @@ type AppProps = {
   writeQuote?: (draft: QuoteDraft) => Promise<Quote | string>
   loadJobs?: () => Promise<Job[] | string>
   loadExpenses?: () => Promise<Expense[] | string>
+  loadTargets?: () => Promise<Target[] | string>
 }
 
 export default function App({
@@ -85,6 +105,7 @@ export default function App({
   writeQuote,
   loadJobs,
   loadExpenses,
+  loadTargets,
 }: AppProps) {
   const [phase, setPhase] = useState<Phase>('session-loading')
   const [me, setMe] = useState<Me | null>(null)
@@ -114,6 +135,15 @@ export default function App({
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [expenseState, setExpenseState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [expenseError, setExpenseError] = useState<string | null>(null)
+  const [targets, setTargets] = useState<Target[]>([])
+  const [targetState, setTargetState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [targetError, setTargetError] = useState<string | null>(null)
+  const [history, setHistory] = useState<TargetChange[]>([])
+  const [historyState, setHistoryState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [historyTargetId, setHistoryTargetId] = useState<string | null>(null)
+  const historyRequest = useRef(0)
+  const historyTargetIdRef = useRef<string | null>(null)
 
   async function refreshOpenJobLines(jobId: string) {
     if (lineJobIdRef.current !== jobId) {
@@ -306,9 +336,39 @@ export default function App({
     }
   }, [phase, loadExpenses])
 
+  useEffect(() => {
+    if (phase !== 'targets') {
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      setTargetState('loading')
+      const result = await (loadTargets ?? fetchTargets)()
+      if (cancelled) {
+        return
+      }
+      if (typeof result === 'string') {
+        setTargetState('error')
+        setTargetError(result)
+        return
+      }
+      setTargets(result)
+      setTargetError(null)
+      setTargetState('ready')
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [phase, loadTargets])
+
+  const appPhase =
+    phase === 'customers' || phase === 'quotes' || phase === 'jobs' || phase === 'expenses' || phase === 'targets'
+
   return (
-    <main className={phase === 'customers' || phase === 'quotes' || phase === 'jobs' || phase === 'expenses' ? 'shell shell-app' : 'shell'}>
-      {phase !== 'customers' && phase !== 'quotes' && phase !== 'jobs' && phase !== 'expenses' && <h1 className="brand">Şirket Karnesi</h1>}
+    <main className={appPhase ? 'shell shell-app' : 'shell'}>
+      {!appPhase && <h1 className="brand">Şirket Karnesi</h1>}
 
       {phase === 'session-loading' && (
         <p className="status" role="status" aria-live="polite">
@@ -401,6 +461,7 @@ export default function App({
           onOpenQuotes={() => setPhase('quotes')}
           onOpenJobs={() => setPhase('jobs')}
           onOpenExpenses={() => setPhase('expenses')}
+          onOpenTargets={() => setPhase('targets')}
         />
       )}
 
@@ -418,6 +479,7 @@ export default function App({
           onOpenCustomers={() => setPhase('customers')}
           onOpenJobs={() => setPhase('jobs')}
           onOpenExpenses={() => setPhase('expenses')}
+          onOpenTargets={() => setPhase('targets')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -538,6 +600,7 @@ export default function App({
           onOpenCustomers={() => setPhase('customers')}
           onOpenQuotes={() => setPhase('quotes')}
           onOpenExpenses={() => setPhase('expenses')}
+          onOpenTargets={() => setPhase('targets')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -624,6 +687,7 @@ export default function App({
           onOpenCustomers={() => setPhase('customers')}
           onOpenQuotes={() => setPhase('quotes')}
           onOpenJobs={() => setPhase('jobs')}
+          onOpenTargets={() => setPhase('targets')}
           onLogout={() => {
             void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
               setMe(null)
@@ -655,6 +719,88 @@ export default function App({
               setExpenses(listed)
             }
             return null
+          }}
+        />
+      )}
+
+      {phase === 'targets' && me && (
+        <Targets
+          me={me}
+          state={targetState}
+          errorMessage={targetError}
+          targets={targets}
+          history={history}
+          historyState={historyState}
+          historyError={historyError}
+          historyTargetId={historyTargetId}
+          onOpenCustomers={() => setPhase('customers')}
+          onOpenQuotes={() => setPhase('quotes')}
+          onOpenJobs={() => setPhase('jobs')}
+          onOpenExpenses={() => setPhase('expenses')}
+          onLogout={() => {
+            void (submitLogout ?? (() => logout().then(() => undefined)))().then(() => {
+              setMe(null)
+              setPhase('shell')
+            })
+          }}
+          onCreate={async (draft: TargetDraft) => {
+            const result = await createTarget(draft)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadTargets ?? fetchTargets)()
+            if (typeof listed === 'string') {
+              setTargets((current) => [result, ...current])
+            } else {
+              setTargets(listed)
+            }
+            return null
+          }}
+          onUpdate={async (id, amount) => {
+            const result = await updateTarget(id, amount)
+            if (typeof result === 'string') {
+              return result
+            }
+            const listed = await (loadTargets ?? fetchTargets)()
+            if (typeof listed === 'string') {
+              setTargets((current) => current.map((item) => (item.id === id ? result : item)))
+            } else {
+              setTargets(listed)
+            }
+            if (historyTargetIdRef.current === id) {
+              const token = ++historyRequest.current
+              const listedHistory = await fetchTargetHistory(id)
+              if (token !== historyRequest.current || historyTargetIdRef.current !== id) {
+                return null
+              }
+              if (typeof listedHistory === 'string') {
+                setHistoryState('error')
+                setHistoryError(listedHistory)
+                return null
+              }
+              setHistory(listedHistory)
+              setHistoryState('ready')
+            }
+            return null
+          }}
+          onOpenHistory={async (id) => {
+            const token = ++historyRequest.current
+            historyTargetIdRef.current = id
+            setHistoryTargetId(id)
+            setHistoryState('loading')
+            setHistoryError(null)
+            setHistory([])
+            const listed = await fetchTargetHistory(id)
+            if (token !== historyRequest.current) {
+              return
+            }
+            if (typeof listed === 'string') {
+              setHistoryState('error')
+              setHistoryError(listed)
+              return
+            }
+            setHistory(listed)
+            setHistoryState('ready')
           }}
         />
       )}

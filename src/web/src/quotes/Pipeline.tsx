@@ -23,6 +23,7 @@ type PipelineProps = {
   onOpenCustomers: () => void
   onOpenJobs?: () => void
   onOpenExpenses?: () => void
+  onOpenTargets?: () => void
   onLogout: () => void
   onCreate?: (draft: QuoteDraft) => Promise<string | null>
   onUpdate?: (id: string, draft: QuoteDraft) => Promise<string | null>
@@ -47,6 +48,7 @@ export function Pipeline({
   onOpenCustomers,
   onOpenJobs,
   onOpenExpenses,
+  onOpenTargets,
   onLogout,
   onCreate,
   onUpdate,
@@ -84,6 +86,9 @@ export function Pipeline({
         </button>
         <button type="button" className="link" onClick={() => onOpenExpenses?.()}>
           Giderler
+        </button>
+        <button type="button" className="link" onClick={() => onOpenTargets?.()}>
+          Hedefler
         </button>
       </aside>
       <div className="customers-main">
