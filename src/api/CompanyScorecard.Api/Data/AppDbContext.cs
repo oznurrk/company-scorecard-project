@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<Target> Targets => Set<Target>();
+    public DbSet<TargetChange> TargetChanges => Set<TargetChange>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -116,6 +118,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Category).HasMaxLength(32).IsRequired();
             entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<Target>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Period).HasMaxLength(7).IsRequired();
+            entity.Property(x => x.Amount).HasColumnType("numeric");
+            entity.HasIndex(x => new { x.OrganizationId, x.Period }).IsUnique();
+            entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
+            entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
+        });
+
+        modelBuilder.Entity<TargetChange>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ActorName).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.OldAmount).HasColumnType("numeric");
+            entity.HasOne<Target>().WithMany().HasForeignKey(x => x.TargetId);
             entity.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrganizationId);
             entity.HasQueryFilter(x => !TenantFilterEnabled || x.OrganizationId == CurrentOrganizationId);
         });
