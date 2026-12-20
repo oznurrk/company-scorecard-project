@@ -68,6 +68,7 @@ describe('App shell', () => {
         loadCustomers={async () => []}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
         submitLogin={async () => {
           signedIn = true
           return null
@@ -95,6 +96,7 @@ describe('App shell', () => {
         loadCustomers={async () => []}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
         submitLogout={async () => undefined}
       />,
     )
@@ -115,6 +117,7 @@ describe('App shell', () => {
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
         writeCustomer={async (draft) => {
           const saved = {
             id: '1',
@@ -151,6 +154,7 @@ describe('App shell', () => {
         loadCustomers={async () => cards.map((card) => ({ ...card, tags: [...card.tags] }))}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
         writeCustomer={async (draft, id) => {
           const saved = {
             id: id ?? '1',
@@ -183,6 +187,7 @@ describe('App shell', () => {
         loadCustomers={async () => []}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
       />,
     )
 
@@ -204,6 +209,7 @@ describe('App shell', () => {
         loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
         loadQuotes={async () => []}
         loadJobs={async () => []}
+        loadExpenses={async () => []}
       />,
     )
 
@@ -213,6 +219,43 @@ describe('App shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'İşler' }))
     expect(await screen.findByRole('heading', { name: 'Henüz iş yok.' })).toBeInTheDocument()
+  })
+
+  it('keeps the empty sentences and opens the expense list from Giderler', async () => {
+    const { unmount } = render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => []}
+        loadQuotes={async () => []}
+        loadJobs={async () => []}
+        loadExpenses={async () => []}
+      />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Henüz müşteri yok.' })).toBeInTheDocument()
+    unmount()
+
+    render(
+      <App
+        loadHealth={async () => ({ ok: true })}
+        loadSession={async () => ({ state: 'ready', me: owner })}
+        loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
+        loadQuotes={async () => []}
+        loadJobs={async () => []}
+        loadExpenses={async () => []}
+      />,
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Ada Ltd' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifler' }))
+    expect(await screen.findByRole('heading', { name: 'Açık teklif yok.' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'İşler' }))
+    expect(await screen.findByRole('heading', { name: 'Henüz iş yok.' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Giderler' }))
+    expect(await screen.findByRole('heading', { name: 'Henüz gider yok.' })).toBeInTheDocument()
   })
 
   it('keeps the newly selected job lines when collect finishes after the switch', async () => {
@@ -286,6 +329,7 @@ describe('App shell', () => {
         loadCustomers={async () => [{ id: 'c1', name: 'Ada Ltd', contact: '', tags: [] }]}
         loadQuotes={async () => []}
         loadJobs={async () => jobs}
+        loadExpenses={async () => []}
       />,
     )
 
